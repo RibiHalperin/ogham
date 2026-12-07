@@ -1,0 +1,1634 @@
+<!DOCTYPE html>
+<html lang="he" dir="rtl">
+<head>
+<meta charset="utf-8">
+<title>Ogham - שפת העצים</title>
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Frank+Ruhl+Libre:wght@300;400;500&family=Heebo:wght@300;400;500&display=swap" rel="stylesheet">
+<style>
+@font-face {
+  font-family: "Hadassah";
+  src: url("HadassahFriedlaenderTRIAL-Regular.otf") format("opentype");
+  font-weight: 100 900;
+  font-display: swap;
+}
+@font-face {
+  font-family: "Arbel";
+  src: url("ArbelG-Regular.otf") format("opentype");
+  font-weight: 100 900;
+  font-display: swap;
+}
+
+:root {
+  --bg: #0F2E23;
+  --ink: #ffffdc;
+  --mut: #798F53;
+  --rose: #C88582;
+  --teal: #1B5B65;
+  --font-serif: "Hadassah", "Frank Ruhl Libre", Georgia, serif;
+  --font-sans: "Arbel", "Heebo", sans-serif;
+  box-sizing: border-box;
+  padding-top: env(safe-area-inset-top, 0px);
+  padding-bottom: env(safe-area-inset-bottom, 0px);
+}
+
+html, body {
+  height: 100%;
+  margin: 0;
+  background: var(--bg);
+  color: var(--ink);
+  font-family: var(--font-sans);
+  overflow: hidden;
+  user-select: none;
+}
+
+#stage {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  justify-content: center;
+  background: #0a2018;
+}
+
+#frame {
+  position: relative;
+  height: 100%;
+  aspect-ratio: 9/16;
+  max-width: 100vw;
+  background: var(--bg);
+  overflow: hidden;
+  cursor: pointer;
+}
+
+/* =========================================
+   TOP UI: Dots on top -> Hint -> Status Name
+   ========================================= */
+#dots {
+  position: absolute;
+  top: 28px;
+  left: 0;
+  right: 0;
+  display: flex;
+  justify-content: center;
+  gap: 8px;
+  pointer-events: none;
+  z-index: 10;
+  opacity: 1;
+  transition: opacity 0.35s ease;
+}
+#dots.hidden {
+  opacity: 0;
+}
+#dots i {
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: var(--rose);
+  animation: bn 0.9s ease-in-out infinite;
+}
+#dots i:nth-child(2) { animation-delay: 0.15s; }
+#dots i:nth-child(3) { animation-delay: 0.3s; }
+@keyframes bn {
+  0%, 60%, 100% { transform: translateY(0); opacity: 0.45; }
+  30% { transform: translateY(-7px); opacity: 1; }
+}
+
+#hint.hidden { opacity: 0; }
+#hint {
+  transition: opacity 0.35s ease;
+  position: absolute;
+  top: 48px;
+  left: 0;
+  right: 0;
+  text-align: center;
+  color: var(--mut);
+  font-family: var(--font-sans);
+  font-size: 15px;
+  font-weight: 400;
+  letter-spacing: 0.03em;
+  pointer-events: none;
+  z-index: 10;
+}
+
+#status {
+  position: absolute;
+  top: 74px;
+  left: 0;
+  right: 0;
+  text-align: center;
+  font-family: var(--font-serif);
+  font-size: 23px;
+  font-weight: 300;
+  color: var(--rose);
+  min-height: 30px;
+  padding: 0 16px;
+  pointer-events: none;
+  z-index: 10;
+  direction: rtl;
+  transition: opacity 0.3s ease;
+}
+
+/* Interactive Tree SVG anchored to bottom */
+svg#interactive-svg {
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  top: 112px;
+  height: calc(100% - 112px);
+  width: 100%;
+  z-index: 1;
+}
+
+.lbl {
+  font-family: var(--font-serif);
+  font-size: 19px;
+  font-weight: 300;
+  text-anchor: middle;
+  fill: var(--rose);
+  dominant-baseline: middle;
+  opacity: 0;
+  transition: opacity 0.45s ease;
+}
+.lbl.s { opacity: 1; }
+
+/* =========================================
+   SCREENSAVER (Vertical 9:16 Layout)
+   ========================================= */
+#screensaver {
+  position: absolute;
+  left: 0;
+  right: 0;
+  top: 86px;
+  bottom: 0;
+  z-index: 3;
+  pointer-events: none;
+  opacity: 0;
+  transition: opacity 0.6s ease;
+}
+#screensaver.active {
+  opacity: 1;
+}
+
+.ss-slide {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: space-between;
+  padding: 6px 18px 0;
+  opacity: 0;
+  transition: opacity 0.7s ease;
+}
+.ss-slide.active {
+  opacity: 1;
+}
+
+.ss-header {
+  text-align: center;
+  max-width: 92%;
+  z-index: 4;
+  margin-bottom: 4px;
+}
+.ss-title {
+  font-family: var(--font-serif);
+  font-size: 25px;
+  font-weight: 300;
+  color: var(--rose);
+  margin: 0 0 6px;
+  line-height: 1.2;
+}
+.ss-sub {
+  font-family: var(--font-sans);
+  font-size: 16px; /* הוגדל ממש בטיפה להיררכיה ברורה */
+  font-weight: 400;
+  color: var(--ink);
+  opacity: 0.95;
+  margin: 0;
+  line-height: 1.45;
+}
+
+.ss-stage {
+  position: relative;
+  flex: 1;
+  width: 100%;
+  display: flex;
+  justify-content: center;
+  align-items: flex-end;
+  overflow: hidden;
+}
+
+.ss-stage svg {
+  width: 100%;
+  height: 100%;
+  display: block;
+}
+
+/* Slide 1 Custom Layout matching user sketch */
+.slide1-layout {
+  position: relative;
+  width: 100%;
+  height: 100%;
+}
+.stone-top-left {
+  position: absolute;
+  left: 8%;
+  top: 14%;
+  height: 38%;
+  object-fit: contain;
+  filter: drop-shadow(0 8px 20px rgba(0,0,0,0.5));
+  opacity: 0;
+  transform: translateY(16px);
+  transition: opacity 0.8s ease, transform 0.8s ease;
+}
+.stone-bottom-left {
+  position: absolute;
+  left: 10%;
+  bottom: 8%;
+  height: 40%;
+  object-fit: contain;
+  filter: drop-shadow(0 8px 20px rgba(0,0,0,0.5));
+  opacity: 0;
+  transform: translateY(16px);
+  transition: opacity 0.8s ease 0.15s, transform 0.8s ease 0.15s;
+}
+.stone-bottom-right {
+  position: absolute;
+  right: 6%;
+  bottom: 6%;
+  height: 48%;
+  object-fit: contain;
+  filter: drop-shadow(0 8px 20px rgba(0,0,0,0.5));
+  opacity: 0;
+  transform: translateY(16px);
+  transition: opacity 0.8s ease 0.3s, transform 0.8s ease 0.3s;
+}
+.ss-slide.active .stone-top-left,
+.ss-slide.active .stone-bottom-left,
+.ss-slide.active .stone-bottom-right {
+  opacity: 1;
+  transform: translateY(0);
+}
+
+.slide1-text-box {
+  position: absolute;
+  right: 6%;
+  top: 12%;
+  width: 52%;
+  text-align: right;
+  z-index: 5;
+  opacity: 0;
+  transform: translateY(12px);
+  transition: opacity 0.8s ease 0.2s, transform 0.8s ease 0.2s;
+}
+.ss-slide.active .slide1-text-box {
+  opacity: 1;
+  transform: translateY(0);
+}
+
+/* Slide 5 Side Stone + Syntax Tree */
+.syntax-layout {
+  width: 100%;
+  height: 100%;
+  display: flex;
+  align-items: flex-end;
+  justify-content: center;
+  position: relative;
+}
+.syntax-stone {
+  position: absolute;
+  left: 4px;
+  bottom: 14px;
+  height: 62%;
+  max-width: 34%;
+  object-fit: contain;
+  opacity: 0;
+  transform: translateY(16px);
+  transition: opacity 0.8s ease 0.3s, transform 0.8s ease 0.3s;
+  filter: drop-shadow(0 8px 18px rgba(0,0,0,0.5));
+}
+.ss-slide.active .syntax-stone {
+  opacity: 0.85;
+  transform: translateY(0);
+}
+
+/* SVG Text Styles inside Screensaver */
+.ss-char-lbl {
+  font-family: var(--font-sans);
+  font-size: 13px;
+  fill: var(--ink);
+  dominant-baseline: middle;
+  opacity: 0;
+  transition: opacity 0.4s ease;
+}
+.ss-tree-lbl {
+  font-family: var(--font-serif);
+  font-size: 11.5px;
+  fill: var(--rose);
+  dominant-baseline: middle;
+  opacity: 0;
+  transition: opacity 0.4s ease;
+}
+.ss-grp-lbl {
+  font-family: var(--font-serif);
+  font-size: 14px;
+  fill: var(--rose);
+  text-anchor: middle;
+  opacity: 0;
+  transition: opacity 0.5s ease;
+}
+.ss-vis {
+  opacity: 1 !important;
+}
+
+/* =========================================
+   HIDDEN DEBUG BAR & BOTTOM-RIGHT ARROW
+   ========================================= */
+#bar {
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  z-index: 18;
+  display: flex;
+  gap: 6px;
+  justify-content: center;
+  padding: 12px 12px calc(24px + env(safe-area-inset-bottom, 0px));
+  background: linear-gradient(rgba(15,46,35,0), #0a2018 35%);
+  flex-wrap: wrap;
+  transition: transform 0.3s ease;
+  direction: ltr;
+}
+#bar.hide {
+  transform: translateY(120%);
+  pointer-events: none;
+}
+#bar input, #bar button {
+  font-family: var(--font-sans);
+  font-size: 14px;
+  border-radius: 8px;
+  border: 1px solid var(--mut);
+  background: rgba(255,255,220,0.08);
+  color: var(--ink);
+  padding: 8px 11px;
+}
+#bar input {
+  flex: 1 1 130px;
+  max-width: 190px;
+  direction: rtl;
+}
+#bar button { cursor: pointer; }
+#mic.on {
+  background: var(--rose);
+  border-color: var(--rose);
+  color: var(--bg);
+  font-weight: 600;
+}
+#tog {
+  position: absolute;
+  bottom: calc(6px + env(safe-area-inset-bottom, 0px));
+  right: 10px;
+  z-index: 20;
+  width: 26px;
+  height: 22px;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  color: var(--mut);
+  font-size: 14px;
+  cursor: pointer;
+  opacity: 0.45;
+}
+#tog:hover { opacity: 1; }
+
+/* ===== v2 overrides ===== */
+#frame{container-type:size}
+#hint{font-size:3.4cqw}
+#status{font-size:5.9cqw}
+.ss-title{font-size:6.4cqw}
+.ss-sub{font-size:4.1cqw}
+.ss-header{text-align:right;align-self:stretch;max-width:none;padding:0 6%}
+.ss-stage{align-items:center;padding-bottom:7%;box-sizing:border-box}
+.ss-stage svg{max-height:72%}
+#ss-svg-syntax{max-height:64%}
+svg#interactive-svg{bottom:5%;height:calc(95% - 112px)}
+.stone-top-left{left:8%;top:16%;height:30%}
+.stone-bottom-left{left:8%;bottom:4%;height:34%}
+.stone-bottom-right{right:4%;bottom:5%;height:38%}
+.slide1-text-box{width:46%;right:6%;top:12%}
+
+/* ===== v3 layout ===== */
+.stone-top-left,.stone-bottom-left,.stone-bottom-right{filter:none;right:auto;bottom:auto}
+.stone-top-left{left:10.4%;top:3%;height:35.5%;transition:opacity .9s ease .4s,transform .9s ease .4s}
+.stone-bottom-left{left:9.7%;top:46.6%;height:41.6%;transition:opacity .9s ease 1.5s,transform .9s ease 1.5s}
+.stone-bottom-right{left:42%;top:28.1%;height:54.6%;transition:opacity .9s ease 2.6s,transform .9s ease 2.6s}
+
+.ss-slide{padding:7% 7% 0}
+#ss-slide-0{padding:0}
+.ss-header{padding:0;margin:0}
+#ss-slide-2 .ss-header,#ss-slide-4 .ss-header,#ss-slide-3 .ss-header{text-align:center}
+#ss-slide-1{flex-direction:row;align-items:center;justify-content:space-between;gap:5%;padding:7%}
+#ss-slide-1 .ss-header{width:42%;text-align:right}
+#ss-stage-druim{width:48%;flex:none;height:84%;padding:0}
+#ss-svg-druim{width:100%;height:100%;max-height:none}
+#ss-slide-3{flex-direction:column;padding:7% 7% 0}
+#ss-slide-3 .ss-stage{padding-bottom:7%}
+#ss-slide-1 .ss-header{align-self:center}
+.ss-tree-lbl{fill:#ffffdc;transition:opacity .4s ease,fill .4s ease}
+#ss-svg-syntax{height:100%;max-height:none}
+#frame{background:#0F2E23 url("bg.png") center/cover no-repeat}
+#bar{background:linear-gradient(rgba(10,32,24,0),rgba(10,32,24,.75) 35%)}
+/* slide 1: text, stone, stone, stone at even intervals */
+.slide1-text-box{transition:opacity .8s ease .2s,transform .8s ease .2s}
+.stone-top-left{transition:opacity .8s ease .8s,transform .8s ease .8s}
+.stone-bottom-left{transition:opacity .8s ease 1.4s,transform .8s ease 1.4s}
+.stone-bottom-right{transition:opacity .8s ease 2s,transform .8s ease 2s}
+/* slide 5: the drawing is fitted inside its own area, clear of the text */
+#ss-slide-4 .ss-stage{position:relative;padding:0;margin:3% 0 6%}
+#ss-svg-syntax{position:absolute;inset:0;width:100%;height:100%}
+/* soft entrance for every slide's text and animation */
+.ss-slide .ss-header{opacity:0;transform:translateY(14px);transition:opacity .7s ease .15s,transform .7s ease .15s}
+.ss-slide.active .ss-header{opacity:1;transform:none}
+.ss-slide .ss-stage{opacity:0;transition:opacity .6s ease .4s}
+.ss-slide.active .ss-stage{opacity:1}
+/* ===== v4 ===== */
+.slide1-text-box{left:0;right:0;width:auto;top:4%;text-align:center;padding:0 8%;box-sizing:border-box}
+.slide1-text-box .ss-title{margin:0}
+.ss-en{font-family:var(--font-serif);font-size:5.2cqw;letter-spacing:.18em;color:var(--mut);direction:ltr;margin:0 0 10px}
+.stone-center{position:absolute;left:0;right:0;margin:0 auto;bottom:4%;top:auto;height:56%;object-fit:contain;opacity:0;transform:translateY(16px);transition:opacity 1s ease 1.3s,transform 1s ease 1.3s}
+.ss-slide.active .stone-center{opacity:1;transform:none}
+.slide1-text-box{transition:opacity .8s ease .2s,transform .8s ease .2s}
+.ss-slide .ss-stage{transition:opacity .6s ease 1.1s}
+@keyframes bt-l{0%,100%{stroke-opacity:1}50%{stroke-opacity:.4}}
+@keyframes bt-t{0%,100%{fill-opacity:1}50%{fill-opacity:.4}}
+.ss-en{font-size:7.4cqw;color:var(--rose);letter-spacing:.14em;margin:0 0 4px}
+.stone-wrap{position:absolute;left:12%;right:12%;bottom:0;height:66%;opacity:0;transition:opacity .6s ease}
+.ss-slide.active .stone-wrap{opacity:1;transition:opacity 1s ease 1.3s}
+.stone-wrap img{position:absolute;left:0;right:0;bottom:0;margin:0 auto;object-fit:contain;opacity:0;transition:opacity 1.1s ease}
+.stone-wrap img.on{opacity:1}
+.stone-wrap .i2{height:85%}.stone-wrap .i3{height:100%}.stone-wrap .i1{height:94%}
+/* edit mode */
+.ed{display:none}
+.editing .ed{display:inline-block}
+.ss-slide{pointer-events:none}
+.editing #screensaver{pointer-events:auto}
+.editing .ss-slide.active{pointer-events:auto}
+.editing .editable{outline:1px dashed #C88582;cursor:move;touch-action:none}
+.editing .editable.sel{outline:2px solid #C88582}
+/* screen rotation, for a TV hung on its side that receives a landscape picture */
+body.rot-m90 #stage, body.rot-p90 #stage { inset: auto; top: 50%; left: 50%; width: 100vh; height: 100vw; }
+body.rot-m90 #stage { transform: translate(-50%, -50%) rotate(-90deg); }
+body.rot-p90 #stage { transform: translate(-50%, -50%) rotate(90deg); }
+body.rot-180 #stage { transform: rotate(180deg); }
+</style>
+</head>
+<body>
+<div id="stage">
+  <div id="frame">
+    <!-- Top UI: 1. Bouncing Dots -> 2. Prompt -> 3. Recognized Name -->
+    <div id="dots"><i></i><i></i><i></i></div>
+    <div id="hint">אמרו את שמכם בקול</div>
+    <div id="status"></div>
+
+    <!-- Interactive Name Ogham Tree -->
+    <svg id="interactive-svg" preserveAspectRatio="xMidYMax meet"></svg>
+
+    <!-- 5-Slide Animated Screensaver -->
+    <div id="screensaver">
+      <!-- Slide 1: Intro + Custom Stone Layout matching user sketch -->
+      <div class="ss-slide" id="ss-slide-0">
+        <div class="slide1-layout">
+          <div class="slide1-text-box">
+            <div class="ss-en">Ogham</div>
+            <h2 class="ss-title">אוֹגַם - שפת העצים</h2>
+            <p class="ss-sub">כתב אירי קדום מהמאה ה-4 שנחרט על אבן ועץ, בעיקר בבתי קברות, וסימן הנצחה וטריטוריה.</p>
+          </div>
+          <div class="stone-wrap">
+            <img src="2.png" class="i2" alt="" onerror="this.style.display='none'">
+            <img src="3.png" class="i3" alt="" onerror="this.style.display='none'">
+            <img src="1.png" class="i1" alt="" onerror="this.style.display='none'">
+          </div>
+        </div>
+      </div>
+
+      <!-- Slide 2: Druim (Stem - moved left, smaller, balanced) -->
+      <div class="ss-slide" id="ss-slide-1">
+        <div class="ss-stage" id="ss-stage-druim">
+          <svg id="ss-svg-druim" preserveAspectRatio="xMidYMid meet"></svg>
+        </div>
+        <div class="ss-header">
+          <h2 class="ss-title">Druim - גזע</h2>
+          <p class="ss-sub">הציר המרכזי שלאורכו נחרטו האותיות מלמטה למעלה.</p>
+        </div>
+      </div>
+
+      <!-- Slide 3: Aicmi (5 Letter Groups - Staggered) -->
+      <div class="ss-slide" id="ss-slide-2">
+        <div class="ss-header">
+          <h2 class="ss-title">Aicmí - קבוצות האותיות</h2>
+          <p class="ss-sub">20 האותיות מחולקות לחמש קבוצות ענפים לפי כיוון וזווית החריטה.</p>
+        </div>
+        <div class="ss-stage">
+          <svg id="ss-svg-aicmi" preserveAspectRatio="xMidYMid meet"></svg>
+        </div>
+      </div>
+
+      <!-- Slide 4: Fiodh (Letters & Tree Names) -->
+      <div class="ss-slide" id="ss-slide-3">
+        <div class="ss-header">
+          <h2 class="ss-title">Fiodh - אות ועץ</h2>
+          <p class="ss-sub">באירית עתיקה פירוש המילה הוא גם "אות" וגם "עץ", וכל אות נקראת על שם עץ ספציפי.</p>
+        </div>
+        <div class="ss-stage">
+          <svg id="ss-svg-fiodh" preserveAspectRatio="xMidYMid meet"></svg>
+        </div>
+      </div>
+
+      <!-- Slide 5: Syntax & Affiliation Separation ("בראן בנו של קונאן") -->
+      <div class="ss-slide" id="ss-slide-4">
+        <div class="ss-header">
+          <h2 class="ss-title">איך קוראים בלי רווחים?</h2>
+          <p class="ss-sub">על קברים ועל גבולות נחרטו שמות בלי רווחים בין המילים. מילה קבועה, כמו "הבן של", סימנה איפה נגמר שם ומתחיל השני.</p>
+        </div>
+        <div class="ss-stage">
+          <div class="syntax-layout">
+            <svg id="ss-svg-syntax" preserveAspectRatio="xMidYMid meet"></svg>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- Hidden Testing Bar (toggle with bottom-right arrow ⌃) -->
+    <div id="bar" class="hide">
+      <input id="txt" placeholder="הקלידו שם לבדיקה..." autocomplete="off">
+      <button id="mic">● האזנה</button>
+      <button id="go">צמיחה</button>
+      <button id="ss-btn" title="בדיקת שומר מסך">שומר מסך</button>
+      <button id="clr">ניקוי</button>
+      <button id="rot-btn">סיבוב מסך</button>
+      <button id="fs-btn">מסך מלא</button>
+      <button id="edit-btn">עריכה</button>
+      <button id="prev-btn" class="ed">◀</button>
+      <button id="next-btn" class="ed">▶</button>
+      <button id="copy-btn" class="ed">העתק הגדרות</button>
+      <button id="reset-btn" class="ed">איפוס</button>
+    </div>
+    <button id="tog" title="הצג/הסתר כלי בדיקה">⌃</button>
+  </div>
+</div>
+
+<script>
+const NS = "http://www.w3.org/2000/svg";
+
+const G = {
+  b:[1,1], l:[1,2], f:[1,3], s:[1,4], n:[1,5],
+  h:[2,1], d:[2,2], t:[2,3], c:[2,4], q:[2,5],
+  m:[3,1], g:[3,2], z:[3,4], r:[3,5],
+  a:[4,1], o:[4,2], u:[4,3], e:[4,4], i:[4,5],
+  p:[5,1], x:[5,2]
+};
+const X = { v:"f", k:"c", j:"i", w:"u", y:"i" };
+
+const HL = {
+  "א":"a", "ב":"b", "ג":"g", "ד":"d", "ה":"h", "ו":"u", "ז":"z", "ח":"h",
+  "ט":"t", "י":"i", "כ":"c", "ך":"c", "ל":"l", "מ":"m", "ם":"m", "נ":"n",
+  "ן":"n", "ס":"s", "ע":"a", "פ":"p", "ף":"p", "צ":"z", "ץ":"z", "ק":"c",
+  "ר":"r", "ש":"s", "ת":"t"
+};
+
+const EN_TO_HE = {
+  a:"א", b:"ב", c:"כ", d:"ד", e:"א", f:"פ", g:"ג", h:"ה", i:"י", j:"ג",
+  k:"ק", l:"ל", m:"מ", n:"נ", o:"ו", p:"פ", q:"ק", r:"ר", s:"ס", t:"ת",
+  u:"ו", v:"ב", w:"ו", x:"ק", y:"י", z:"ז"
+};
+
+const svg = document.getElementById("interactive-svg");
+const txt = document.getElementById("txt");
+const st = document.getElementById("status");
+const dotsEl = document.getElementById("dots");
+const screensaverEl = document.getElementById("screensaver");
+const slides = document.querySelectorAll(".ss-slide");
+
+let timers = [], ssTimers = [], state = null, exiting = false, pending = null, editMode = false;
+
+// "listening" = the input is open. The bouncing dots and the "say your name" line show only while it is open.
+let listening = true, lockTimer = null, lockWatch = null, recRunning = false, lockedLoop = false, lockLap = 0;
+const hintEl = document.getElementById("hint");
+function setDotsVisible(vis) {
+  if (vis && lockedLoop) return;   // during the locked round nothing may reopen the input
+  const was = listening;
+  listening = vis;
+  dotsEl.classList.toggle("hidden", !vis);
+  hintEl.classList.toggle("hidden", !vis);
+  if (vis && !was && window.__setRecGate) window.__setRecGate(true);
+}
+
+// =====================================================
+// 1. PRIORITY NAMES & NATURAL HEBREW MATCHING
+// =====================================================
+const PRIORITY_PEOPLE = [
+  { he: "ריבי הלפרין", firstHe: "ריבי", lastHe: "הלפרין", firstAliases: ["ריבי","רבי","ריבס","ריוי","ribi","riby"], lastAliases: ["הלפרין","אלפרין","הלפרינג","הלפרן","halperin","alperin"] },
+  { he: "יגאל הרמן", firstHe: "יגאל", lastHe: "הרמן", firstAliases: ["יגאל","יגל","איגאל","yigal","igal"], lastAliases: ["הרמן","ארמן","הירמן","ערמן","herman","harman"] },
+  { he: "אושרת אזולאי", firstHe: "אושרת", lastHe: "אזולאי", firstAliases: ["אושרת","אשרת","oshrat","osheret"], lastAliases: ["אזולאי","אזולי","אוזולאי","הזולאי","azoulay","azulai"] },
+  { he: "תמר איצקוביץ", firstHe: "תמר", lastHe: "איצקוביץ", firstAliases: ["תמר","טמר","tamar"], lastAliases: ["איצקוביץ","איצקוביץ'","איצקוביץ׳","אצקוביץ","איצקוביץה","יצקוביץ","itzkovitz"] },
+  { he: "רחלי שוסהיים", firstHe: "רחלי", lastHe: "שוסהיים", firstAliases: ["רחלי","ראחלי","racheli","raheli"], lastAliases: ["שוסהיים","שושהיים","שוסהים","שושהים","סוסהיים","shussheim","shosheim"] },
+  { he: "יעל נמדר", firstHe: "יעל", lastHe: "נמדר", firstAliases: ["יעל","יאל","yael"], lastAliases: ["נמדר","נאמדר","ממדר","למדר","namdar","nemdar"] },
+  { he: "יעל קאהן", firstHe: "יעל", lastHe: "קאהן", firstAliases: ["יעל","יאל","yael"], lastAliases: ["קאהן","קאן","קהן","כאן","kahn","kahan"] },
+  { he: "יעל שלזינגר", firstHe: "יעל", lastHe: "שלזינגר", firstAliases: ["יעל","יאל","yael"], lastAliases: ["שלזינגר","שלזנגר","שליזינגר","זלזינגר","shlezinger","schlesinger"] },
+  { he: "ריקי הלטובסקי", firstHe: "ריקי", lastHe: "הלטובסקי", firstAliases: ["ריקי","רקי","riki","ricky"], lastAliases: ["הלטובסקי","אלטובסקי","חלטובסקי","הלטובסק","haltovsky","altovsky"] },
+  { he: "שרה מנחם", firstHe: "שרה", lastHe: "מנחם", firstAliases: ["שרה","סרה","sarah","sara"], lastAliases: ["מנחם","מנאחם","menachem","menahem"] },
+  { he: "ברכי אולסקר", firstHe: "ברכי", lastHe: "אולסקר", firstAliases: ["ברכי","ברחי","brachi","brahi"], lastAliases: ["אולסקר","הולסקר","אולסקי","אולסקה","ולסקר","olskar","olesker"] },
+  { he: "תמר קומיצ'ובה", firstHe: "תמר", lastHe: "קומיצ'ובה", firstAliases: ["תמר","טמר","tamar"], lastAliases: ["קומיצ'ובה","קומיצובה","קומיצ׳ובה","קומישובה","קומיצוב","קומיקובה","komichova"] },
+  { he: "תמר טיומקין", firstHe: "תמר", lastHe: "טיומקין", firstAliases: ["תמר","טמר","tamar"], lastAliases: ["טיומקין","תיומקין","טיומקים","טומקין","קיומקין","tiomkin","tyomkin"] },
+  { he: "מיכל לוין", firstHe: "מיכל", lastHe: "לוין", firstAliases: ["מיכל","מכל","michal"], lastAliases: ["לוין","לאבין","לבין","לווין","levin","lewin"] },
+  { he: "עדן דדון", firstHe: "עדן", lastHe: "דדון", firstAliases: ["עדן","אדן","eden"], lastAliases: ["דדון","דאדון","dadon"] },
+  { he: "חוה בש", firstHe: "חוה", lastHe: "בש", firstAliases: ["חוה","חווה","חבה","chava","hava"], lastAliases: ["בש","באש","בס","bash"] },
+  { he: "אוריה תורג'מן", firstHe: "אוריה", lastHe: "תורג'מן", firstAliases: ["אוריה","אורי","הוריה","oriya","oria"], lastAliases: ["תורג'מן","תורג׳מן","תורגמן","טורג'מן","טורגמן","turgeman","turjeman"] }
+];
+
+const FILLER_WORDS = new Set([
+  "שלום","היי","אהלן","אני","קוראים","לי","שמי","השם","שלי","הוא","היא","זה","בוא","ננסה",
+  "את","נגיד","תכתוב","תכתבי","אוקיי","טוב","רגע","בבקשה","hello","hi","hey","my","name","is","i","am"
+]);
+
+function cleanInputText(raw) {
+  return raw.replace(/[\u0591-\u05C7]/g, "").replace(/[^\p{L}\s'׳’-]/gu, " ").trim();
+}
+function normWord(w) {
+  return w.toLowerCase().replace(/['׳’"-]/g, "").replace(/ם/g, "מ").replace(/ן/g, "נ").replace(/ץ/g, "צ").replace(/ף/g, "פ").replace(/ך/g, "כ");
+}
+function lev(a, b) {
+  const m = a.length, n = b.length;
+  const d = Array.from({ length: m + 1 }, (_, i) => [i]);
+  for (let j = 1; j <= n; j++) d[0][j] = j;
+  for (let i = 1; i <= m; i++) {
+    for (let j = 1; j <= n; j++) {
+      d[i][j] = Math.min(d[i - 1][j] + 1, d[i][j - 1] + 1, d[i - 1][j - 1] + (a[i - 1] === b[j - 1] ? 0 : 1));
+    }
+  }
+  return d[m][n];
+}
+function isCloseMatch(word, aliasList, allowLenientLong = false) {
+  const nw = normWord(word);
+  if (!nw) return false;
+  for (const a of aliasList) if (normWord(a) === nw) return true;
+  for (const a of aliasList) {
+    const na = normWord(a);
+    if ((/[\u0590-\u05FF]/.test(na)) !== (/[\u0590-\u05FF]/.test(nw))) continue;
+    if (na[0] !== nw[0]) continue;
+    const dist = lev(nw, na);
+    if (na.length >= 5 && dist === 1) return true;
+    if (allowLenientLong && na.length >= 7 && dist <= 2) return true;
+  }
+  return false;
+}
+function matchSingleWord(w) {
+  for (const p of PRIORITY_PEOPLE) {
+    if (isCloseMatch(w, p.firstAliases, false)) return p.firstHe;
+    const standaloneLast = p.lastAliases.filter(a => a !== "כאן" && a !== "בס");
+    if (isCloseMatch(w, standaloneLast, false)) return p.lastHe;
+  }
+  return w;
+}
+function resolveSpokenPhrase(rawText) {
+  const cleaned = cleanInputText(rawText);
+  if (!cleaned) return null;
+  let words = cleaned.split(/\s+/).filter(Boolean);
+  const filtered = words.filter(w => !FILLER_WORDS.has(w.toLowerCase()));
+  if (filtered.length > 0) words = filtered;
+  words = words.slice(0, 3);
+  if (!words.length) return null;
+  if (words.length === 2) {
+    const [w1, w2] = words;
+    for (const p of PRIORITY_PEOPLE) {
+      if (isCloseMatch(w1, p.firstAliases, false) && isCloseMatch(w2, p.lastAliases, true)) {
+        return { heName: p.he, isFullPriorityMatch: true };
+      }
+    }
+  }
+  const resolvedWords = words.map(matchSingleWord);
+  return { heName: resolvedWords.join(" "), isFullPriorityMatch: false };
+}
+function pickBestAlternative(alternatives) {
+  if (!alternatives || !alternatives.length) return null;
+  const primary = resolveSpokenPhrase(alternatives[0]);
+  if (!primary) return null;
+  if (primary.isFullPriorityMatch) return primary;
+  const primaryWords = cleanInputText(alternatives[0]).split(/\s+/).filter(Boolean);
+  for (let i = 1; i < Math.min(alternatives.length, 3); i++) {
+    const altWords = cleanInputText(alternatives[i]).split(/\s+/).filter(Boolean);
+    if (altWords.length !== primaryWords.length) continue;
+    const candidate = resolveSpokenPhrase(alternatives[i]);
+    if (candidate && candidate.isFullPriorityMatch) return candidate;
+  }
+  return primary;
+}
+
+// =====================================================
+// 2. SVG HELPERS & INTERACTIVE NAME TREE
+// =====================================================
+function el(t, a, parent) {
+  const e = document.createElementNS(NS, t);
+  for (const k in a) e.setAttribute(k, a[k]);
+  (parent || svg).appendChild(e);
+  return e;
+}
+
+function animLine(x1, y1, x2, y2, w, color, parent, durMs = 350) {
+  const l = el("line", {
+    x1, y1, x2, y2,
+    stroke: color || "#ffffdc",
+    "stroke-width": w || 3,
+    "stroke-linecap": "butt"
+  }, parent);
+  const len = Math.hypot(x2 - x1, y2 - y1) || 1;
+  l.style.strokeDasharray = len;
+  l.style.strokeDashoffset = len;
+  requestAnimationFrame(() => requestAnimationFrame(() => {
+    l.style.transition = `stroke-dashoffset ${durMs}ms ease-out`;
+    l.style.strokeDashoffset = 0;
+  }));
+  return l;
+}
+
+function units(s) {
+  const out = [];
+  for (const raw of s.normalize("NFD").replace(/[\u0300-\u036f]/g, "")) {
+    if (/\s/.test(raw)) { out.push({ gap: 1 }); continue; }
+    if (/['׳’"-]/.test(raw)) continue;
+    if (HL[raw]) {
+      const oKey = HL[raw];
+      if (G[oKey]) out.push({ ch: raw, g: G[oKey][0], n: G[oKey][1] });
+      continue;
+    }
+    let low = raw.toLowerCase();
+    let oKey = X[low] || low;
+    if (G[oKey]) {
+      const heChar = EN_TO_HE[low] || raw.toUpperCase();
+      out.push({ ch: heChar, g: G[oKey][0], n: G[oKey][1] });
+    }
+  }
+  return out;
+}
+
+function exitAnim(done) {
+  timers.forEach(clearTimeout);
+  timers = [];
+  if (!state) { done(); return; }
+  const L = state.L, To = Math.min(state.T, 1100);
+  svg.querySelectorAll("line").forEach(l => {
+    const len = parseFloat(l.style.strokeDasharray) || 0;
+    if (l.getAttribute("data-stem")) {
+      l.style.transition = `stroke-dashoffset ${To}ms linear`;
+      l.style.strokeDashoffset = len;
+      return;
+    }
+    const y = (+l.getAttribute("y1") + +l.getAttribute("y2")) / 2;
+    const d = Math.min(To, Math.max(0, (L - (30 - y)) / L * To));
+    l.style.transition = `stroke-dashoffset .2s ease-in ${d}ms`;
+    l.style.strokeDashoffset = len;
+  });
+  svg.querySelectorAll("text").forEach(t => {
+    const d = Math.min(To, Math.max(0, (L - (30 - (+t.getAttribute("y")))) / L * To));
+    timers.push(setTimeout(() => t.classList.remove("s"), d));
+  });
+  timers.push(setTimeout(done, To + 220));
+}
+
+function beginExit() {
+  if (exiting || !state || !svg.querySelector("line")) return;
+  exiting = true;
+  exitAnim(() => {
+    exiting = false;
+    svg.innerHTML = "";
+    state = null;
+    if (pending !== null) {
+      const p = pending;
+      pending = null;
+      build(p);
+    }
+  });
+}
+
+function draw(s) {
+  if (exiting) { pending = s; return; }
+  if (state && svg.querySelector("line")) {
+    pending = s;
+    beginExit();
+    return;
+  }
+  build(s);
+}
+
+function build(s) {
+  timers.forEach(clearTimeout);
+  timers = [];
+  svg.innerHTML = "";
+  const u = units(s);
+  if (!u.some(x => !x.gap)) { setDotsVisible(true); return; }
+
+  setDotsVisible(false);
+
+  let cur = 0;
+  const items = [];
+  for (const x of u) {
+    if (x.gap) {
+      if (items.length) items.push({ dash: true, y0: cur - 6, mid: cur - 6 });
+      cur -= 22;
+      continue;
+    }
+    if (x.g === 5) {
+      items.push({ ...x, y0: cur - 8, mid: cur - 14 });
+      cur -= 40;
+      continue;
+    }
+    items.push({ ...x, y0: cur - 10, mid: cur - 10 - (x.n - 1) * 5 });
+    cur -= x.n * 9 + 22;
+  }
+  const top = cur - 14;
+  const BASE_Y = 46;
+  const H = Math.max(600, BASE_Y - top + 16);
+  svg.setAttribute("viewBox", `-130 ${BASE_Y - H} 260 ${H}`);
+
+  const T = Math.min(7500, 800 + items.length * 460), L = 30 - top;
+  state = { T, L };
+
+  animLine(0, 30, -13, 46, 3, "#ffffdc", svg);
+  animLine(0, 30, 13, 46, 3, "#ffffdc", svg);
+
+  const stem = el("line", { x1: 0, y1: 30, x2: 0, y2: top, stroke: "#ffffdc", "stroke-width": 3 }, svg);
+  stem.setAttribute("data-stem", "1");
+  stem.style.strokeDasharray = L;
+  stem.style.strokeDashoffset = L;
+  requestAnimationFrame(() => requestAnimationFrame(() => {
+    stem.style.transition = `stroke-dashoffset ${T}ms linear`;
+    stem.style.strokeDashoffset = 0;
+  }));
+
+  for (const it of items) {
+    timers.push(setTimeout(() => grow(it), Math.max(0, (30 - it.y0) / L * T - 60)));
+  }
+
+  timers.push(setTimeout(() => setDotsVisible(true), T + 200));   // השם גמר להיכתב: הקלט נפתח, והשם עדיין על המסך
+  schedulePostGrowthScreensaver(T);
+}
+
+function grow(it) {
+  if (it.dash) {
+    const t = el("text", { x: 58, y: it.mid, class: "lbl" }, svg);
+    t.textContent = "-";
+    requestAnimationFrame(() => requestAnimationFrame(() => t.classList.add("s")));
+    return;
+  }
+  const y = it.y0;
+  if (it.g === 5) {
+    if (it.n === 1) animLine(15, it.mid - 13, 15, it.mid + 13, 3, "#ffffdc", svg);
+    else {
+      animLine(-12, y + 10, 12, y - 18, 3, "#ffffdc", svg);
+      animLine(-12, y - 18, 12, y + 10, 3, "#ffffdc", svg);
+    }
+  } else {
+    for (let k = 0; k < it.n; k++) {
+      const yy = y - k * 9;
+      timers.push(setTimeout(() => {
+        if (it.g === 1) animLine(0, yy, 26, yy, 3, "#ffffdc", svg);
+        else if (it.g === 2) animLine(0, yy, -26, yy, 3, "#ffffdc", svg);
+        else if (it.g === 3) animLine(-18, yy + 6, 18, yy - 6, 3, "#ffffdc", svg);
+        else animLine(-13, yy, 13, yy, 3, "#ffffdc", svg);
+      }, k * 65));
+    }
+  }
+  const t = el("text", { x: 58, y: it.mid, class: "lbl" }, svg);
+  t.textContent = it.ch;
+  requestAnimationFrame(() => requestAnimationFrame(() => t.classList.add("s")));
+}
+
+// =====================================================
+// 3. 10-SECOND FLOW & 5 ANIMATED SCREENSAVER SLIDES
+// =====================================================
+const NAME_HOLD_MS = 5000;   // השם נשאר על המסך אחרי שגמר לצמוח
+const ANIM_DELAY = 1500;     // קודם הטקסט, ואז האנימציה
+const SLIDE_MS = [12000, 12000, 12000, 14000, 14000];
+const IDLE_TO_SCREENSAVER_MS = 6000; // המתנה בהאזנה אחרי שהשם ירד, לפני שומר המסך
+let foldTimer = null;
+let slideInterval = null;
+let screensaverActive = false;
+   // "שומר מסך" בקול: סיבוב אחד מלא שאי אפשר לקטוע
+let currentSlideIndex = 0;
+
+function clearFlowTimers() {
+  clearTimeout(foldTimer);
+}
+function armIdle(ms) {
+  clearTimeout(foldTimer);
+  foldTimer = setTimeout(() => { if (!exiting) startScreensaver(); }, ms);
+}
+function clearSsTimers() {
+  ssTimers.forEach(clearTimeout);
+  ssTimers = [];
+}
+
+function showStatusName(heText, isInterim = false) {
+  st.textContent = isInterim ? `${heText}...` : heText;
+}
+
+function schedulePostGrowthScreensaver(growthDurationMs) {
+  clearFlowTimers();
+  foldTimer = setTimeout(() => {
+    if (screensaverActive) return;
+    exitAnim(() => {
+      svg.innerHTML = "";
+      state = null;
+      exiting = false;
+      st.textContent = "";
+      setDotsVisible(true);               // הקלט נפתח רק אחרי שהשם ירד
+      armIdle(IDLE_TO_SCREENSAVER_MS);    // ואז 6 שניות האזנה לפני שומר המסך
+    });
+  }, growthDurationMs + NAME_HOLD_MS);
+}
+
+function startInitialCountdown() {
+  clearFlowTimers();
+  setDotsVisible(true);
+  foldTimer = setTimeout(() => {
+    startScreensaver();
+  }, IDLE_TO_SCREENSAVER_MS);
+}
+
+function stoneCycle() {
+  const imgs = [...document.querySelectorAll(".stone-wrap img")]; let i = 0;
+  imgs.forEach(m => m.classList.remove("on"));
+  requestAnimationFrame(() => imgs[0] && imgs[0].classList.add("on"));
+  ssTimers.push(setTimeout(function nxt() {
+    imgs[i].classList.remove("on"); i = (i + 1) % imgs.length; imgs[i].classList.add("on");
+    ssTimers.push(setTimeout(nxt, 4000));
+  }, 5000));
+}
+function showNextSlide() {
+  if (lockedLoop && currentSlideIndex === 0) {
+    if (lockLap > 0) { lockedLoop = false; setDotsVisible(true); }   // הסיבוב נגמר: חוזרים לפעולה הרגילה
+    lockLap++;
+  }
+  slides.forEach(s => s.classList.remove("active"));
+  const sv = ["", "ss-svg-druim", "ss-svg-aicmi", "ss-svg-fiodh", "ss-svg-syntax"][currentSlideIndex];
+  if (sv) document.getElementById(sv).innerHTML = "";   // מנקה את הציור הקודם כדי שלא יהבהב
+  slides[currentSlideIndex].classList.add("active");
+
+  clearSsTimers();
+  if (currentSlideIndex === 0) stoneCycle();
+  const anims = [null, animSlideDruim, animSlideAicmi, animSlideFiodh, animSlideSyntax];
+  if (anims[currentSlideIndex]) ssTimers.push(setTimeout(anims[currentSlideIndex], ANIM_DELAY));
+
+  const shown = currentSlideIndex;
+  currentSlideIndex = (currentSlideIndex + 1) % slides.length;
+  clearTimeout(slideInterval);
+  if (!editMode) slideInterval = setTimeout(showNextSlide, SLIDE_MS[shown]);
+}
+
+function startScreensaver() {
+  if (screensaverActive) return;
+  clearFlowTimers();
+  screensaverActive = true;
+  st.textContent = "";
+
+  const launchLoop = () => {
+    if (!screensaverActive) return;
+    st.textContent = "";
+    setDotsVisible(!lockedLoop);
+    screensaverEl.classList.add("active");
+    currentSlideIndex = 0;
+    showNextSlide();
+  };
+
+  if (state && svg.querySelector("line")) {
+    exitAnim(() => {
+      svg.innerHTML = "";
+      state = null;
+      exiting = false;
+      launchLoop();
+    });
+  } else {
+    launchLoop();
+  }
+}
+
+function wakeFromScreensaver() {
+  lockedLoop = false;
+  clearFlowTimers();
+  clearSsTimers();
+  clearTimeout(slideInterval);
+  if (screensaverActive) {
+    screensaverActive = false;
+    screensaverEl.classList.remove("active");
+    slides.forEach(s => s.classList.remove("active"));
+  }
+  setDotsVisible(true);
+}
+
+// colour wave on the thing the slide is about: rose -> cream (top to bottom) -> rose (bottom to top).
+// It only runs whole cycles that fit in the time left on the slide, so nothing is cut off midway.
+// once = true: only the first phase (turns cream and stays).
+function startBreathe(sSvg, mode, budgetMs, once, together) {
+  const roseRGB = "rgb(200, 133, 130)", ROSE = "#C88582", INK = "#ffffdc", els = [];
+  sSvg.querySelectorAll("line,text,circle").forEach(e => {
+    const isL = e.tagName === "line", cs = getComputedStyle(e), c = isL ? cs.stroke : cs.fill;
+    if (c !== roseRGB) return;
+    const bb = e.getBBox(); els.push({ e, prop: isL ? "stroke" : "fill", x: bb.x + bb.width / 2, y: bb.y + bb.height / 2 });
+  });
+  if (!els.length) return;
+  const ys = els.map(o => o.y), xs = els.map(o => o.x);
+  const y0 = Math.min(...ys), y1 = Math.max(...ys), x0 = Math.min(...xs), x1 = Math.max(...xs);
+  els.forEach(o => {
+    const fx = (o.x - x0) / ((x1 - x0) || 1) * 300, fy = (o.y - y0) / ((y1 - y0) || 1);
+    o.down = fy * 1200 + fx; o.up = (1 - fy) * 1200 + fx;
+  });
+  if (together) els.forEach(o => { o.down = 0; o.up = 0; });   // הכל בבת אחת
+  const PH = 1950, HOLD = 500, CYCLE = 2 * PH + HOLD;
+  const go = (toCream, t) => ssTimers.push(setTimeout(() => els.forEach(o => {
+    if (!o.e.isConnected) return;
+    o.e.style.transition = o.prop + " .45s ease " + Math.round(toCream ? o.down : o.up) + "ms";
+    o.e.style[o.prop] = toCream ? INK : ROSE;
+  }), t));
+  if (once) { go(true, 0); return; }
+  const n = Math.floor((budgetMs + 800) / (CYCLE + 800));
+  for (let i = 0; i < n; i++) { go(true, i * (CYCLE + 800)); go(false, i * (CYCLE + 800) + PH + HOLD); }
+}
+
+// --- SLIDE 2: Druim (Centered nicely, smaller scale, no long dashes) ---
+function animSlideDruim() {
+  const sSvg = document.getElementById("ss-svg-druim");
+  sSvg.innerHTML = "";
+  sSvg.setAttribute("viewBox", "-90 -220 180 260");
+  const T = 1500, top = -205, L = 30 - top;
+  const gLet = el("g", {}, sSvg), gStem = el("g", {}, sSvg);   // הגזע בקבוצה שנייה, לכן מעל האותיות
+  animLine(0, 30, -13, 46, 2.8, "#C88582", gStem, 300);
+  animLine(0, 30, 13, 46, 2.8, "#C88582", gStem, 300);
+  animLine(0, 30, 0, top, 2.8, "#C88582", gStem, T);
+
+  const letters = [
+    { n: 1, y: 0, ch: "B" },
+    { n: 2, y: -40, ch: "L" },
+    { n: 3, y: -80, ch: "F" },
+    { n: 4, y: -120, ch: "S" },
+    { n: 5, y: -160, ch: "N" }
+  ];
+
+  letters.forEach(item => {
+    const delay = Math.max(0, ((30 - item.y) / L) * T - 60);
+    ssTimers.push(setTimeout(() => {
+      for (let k = 0; k < item.n; k++) {
+        ssTimers.push(setTimeout(() => {
+          animLine(0, item.y - k * 6.5, 20, item.y - k * 6.5, 2.5, "#ffffdc", gLet, 200);
+        }, k * 40));
+      }
+      const midY = item.y - ((item.n - 1) * 6.5) / 2;
+      const t = el("text", { x: 34, y: midY, class: "ss-char-lbl", "text-anchor": "middle", style: "font-size:15px" }, sSvg);
+      t.textContent = item.ch;
+      requestAnimationFrame(() => requestAnimationFrame(() => t.classList.add("ss-vis")));
+    }, delay));
+  });
+  ssTimers.push(setTimeout(() => startBreathe(sSvg, "rose", SLIDE_MS[1] - ANIM_DELAY - 2800 - 1000, false, true), 2800));
+}
+
+function drawForfedaSymbol(idx, x, y, parentSvg) {
+  const col = "#ffffdc";
+  if (idx === 0) {
+    animLine(x - 9, y - 8, x + 9, y + 8, 2, col, parentSvg, 200);
+    animLine(x - 9, y + 8, x + 9, y - 8, 2, col, parentSvg, 200);
+  } else if (idx === 1) {
+    animLine(x, y - 9, x + 9, y, 2, col, parentSvg, 180);
+    animLine(x + 9, y, x, y + 9, 2, col, parentSvg, 180);
+    animLine(x, y + 9, x - 9, y, 2, col, parentSvg, 180);
+    animLine(x - 9, y, x, y - 9, 2, col, parentSvg, 180);
+    el("circle", { cx: x, cy: y, r: 1.8, fill: col }, parentSvg);
+  } else if (idx === 2) {
+    animLine(x, y - 8, x + 10, y - 8, 2, col, parentSvg, 180);
+    animLine(x + 10, y - 8, x + 10, y + 8, 2, col, parentSvg, 180);
+    animLine(x + 10, y + 8, x, y + 8, 2, col, parentSvg, 180);
+  } else if (idx === 3) {
+    animLine(x, y - 7, x + 10, y + 7, 2, col, parentSvg, 180);
+    animLine(x, y + 7, x + 10, y - 7, 2, col, parentSvg, 180);
+    animLine(x, y, x + 11, y, 2, col, parentSvg, 180);
+  } else if (idx === 4) {
+    for (let i = 0; i < 4; i++) {
+      const off = -4 + i * 2.6;
+      animLine(x - 11, y + off, x, y + off, 1.3, col, parentSvg, 180);
+      animLine(x - 10 + i * 2.6, y - 5.5, x - 10 + i * 2.6, y + 5.5, 1.3, col, parentSvg, 180);
+    }
+  } else if (idx === 5) {
+    animLine(x + 7, y - 8, x + 7, y + 8, 2.2, col, parentSvg, 180);
+  }
+}
+
+// --- SLIDE 3: Aicmí (Staggered stems animation) ---
+function animSlideAicmi() {
+  const sSvg = document.getElementById("ss-svg-aicmi");
+  sSvg.innerHTML = "";
+  sSvg.setAttribute("viewBox", "0 0 380 350");
+
+  const cols = [
+    { x: 34, grp: 1, title: "b", chars: ["B","L","F","S","N"], delayOffset: 0 },
+    { x: 104, grp: 2, title: "h", chars: ["H","D","T","C","Q"], delayOffset: 650 },
+    { x: 178, grp: 3, title: "m", chars: ["M","G","NG","Z","R"], delayOffset: 1300 },
+    { x: 254, grp: 4, title: "תנועות - A", chars: ["A","O","U","E","I"], delayOffset: 1950 },
+    { x: 326, grp: 5, title: "Forfeda", chars: ["EA","OI","UI","IA","AE","P"], delayOffset: 2600 }
+  ];
+
+  const baseY = 304, topY = 26, T = 1200, L = baseY - topY;
+  const yLevels = [262, 214, 166, 118, 68, 32];
+
+  cols.forEach(c => {
+    ssTimers.push(setTimeout(() => {
+      animLine(c.x, baseY, c.x - 8, baseY + 12, 2.3, "#ffffdc", sSvg, 250);
+      animLine(c.x, baseY, c.x + 8, baseY + 12, 2.3, "#ffffdc", sSvg, 250);
+      animLine(c.x, baseY, c.x, c.grp === 5 ? 16 : topY, 2.3, "#ffffdc", sSvg, T);
+
+      const gLbl = el("text", { x: c.x, y: 338, class: "ss-grp-lbl" }, sSvg);
+      gLbl.textContent = c.title;
+      gLbl.classList.add("ss-vis");
+
+      c.chars.forEach((ch, idx) => {
+        const y = yLevels[idx];
+        const delay = Math.max(0, ((baseY - y) / L) * T);
+        ssTimers.push(setTimeout(() => {
+          const n = idx + 1;
+          if (c.grp === 5) {
+            drawForfedaSymbol(idx, c.x, y, sSvg);
+          } else {
+            for (let k = 0; k < n; k++) {
+              const yy = y - k * 4.2;
+              if (c.grp === 1) animLine(c.x, yy, c.x + 12, yy, 2, "#ffffdc", sSvg, 180);
+              else if (c.grp === 2) animLine(c.x, yy, c.x - 12, yy, 2, "#ffffdc", sSvg, 180);
+              else if (c.grp === 3) animLine(c.x - 11, yy - 3.5, c.x + 11, yy + 3.5, 2, "#ffffdc", sSvg, 180);
+              else if (c.grp === 4) animLine(c.x - 11, yy, c.x + 11, yy, 2, "#ffffdc", sSvg, 180);
+            }
+          }
+        }, delay));
+      });
+    }, c.delayOffset));
+  });
+  cols.forEach((c, gi) => {
+    ssTimers.push(setTimeout(() => {
+      const ls = [...sSvg.querySelectorAll("line")].filter(l => Math.abs((+l.getAttribute("x1") + +l.getAttribute("x2")) / 2 - c.x) < 22);
+      ls.forEach(l => { l.style.transition = "stroke .3s"; l.style.stroke = "#C88582"; });
+      [...sSvg.querySelectorAll("circle")].filter(ci => Math.abs(+ci.getAttribute("cx") - c.x) < 22).forEach(ci => { ci.style.transition = "fill .3s"; ci.style.fill = "#C88582"; });
+    }, c.delayOffset + 1300));
+  });
+  ssTimers.push(setTimeout(() => startBreathe(sSvg, "rose", SLIDE_MS[2] - ANIM_DELAY - 4300 - 1000), 4300));
+}
+
+// --- SLIDE 4: Fiodh ---
+function animSlideFiodh() {
+  const sSvg = document.getElementById("ss-svg-fiodh");
+  sSvg.innerHTML = "";
+  sSvg.setAttribute("viewBox", "0 0 390 340");
+
+  const cols = [
+    { x: 26, grp: 2, trees: [["ליבנה"], ["לואיס"], ["היקורי"], ["סיקמור"], ["ערבה"]] },
+    { x: 102, grp: 2, trees: [["עוזרר"], ["אלון"], ["הולי", "(קדוש)"], ["לוז"], ["תפוח"]] },
+    { x: 178, grp: 3, trees: [["ענבי בר"], ["פטל", "שחור"], ["סוף"], ["שיטה", "שחורה"], ["סמבוק"]] },
+    { x: 256, grp: 4, trees: [["אשוח"], ["צוגה", "קנדית"], ["דפנה", "הררית"], ["טוליפ"], ["ארז"]] },
+    { x: 326, grp: 5, trees: [["אורן", "לבן"], ["אשור"], ["מייפל"], ["דובדבן"], ["חורשה"], ["לוהו"]] }
+  ];
+
+  const baseY = 314, topY = 22, T = 2000, L = baseY - topY;
+  const yLevels = [272, 222, 170, 118, 66, 28];
+
+  cols.forEach(c => {
+    animLine(c.x, baseY, c.x - 8, baseY + 12, 2.2, "#ffffdc", sSvg, 300);
+    animLine(c.x, baseY, c.x + 8, baseY + 12, 2.2, "#ffffdc", sSvg, 300);
+    animLine(c.x, baseY, c.x, c.grp === 5 ? 14 : topY, 2.2, "#ffffdc", sSvg, T);
+
+    c.trees.forEach((lines, idx) => {
+      const y = yLevels[idx];
+      const delay = Math.max(0, ((baseY - y) / L) * T - 60);
+      ssTimers.push(setTimeout(() => {
+        const n = idx + 1;
+        if (c.grp === 5) {
+          drawForfedaSymbol(idx, c.x, y, sSvg);
+        } else {
+          for (let k = 0; k < n; k++) {
+            const yy = y - k * 4.2;
+            if (c.grp === 2) animLine(c.x, yy, c.x - 10, yy, 2, "#ffffdc", sSvg, 180);
+            else if (c.grp === 3) animLine(c.x - 10, yy - 3.5, c.x + 10, yy + 3.5, 2, "#ffffdc", sSvg, 180);
+            else if (c.grp === 4) animLine(c.x - 10, yy, c.x + 10, yy, 2, "#ffffdc", sSvg, 180);
+          }
+        }
+        const midY = c.grp === 5 ? y : y - ((n - 1) * 4.2) / 2;
+        const txtEl = el("text", { x: c.x + 36, y: midY, class: "ss-tree-lbl", "text-anchor": "middle" }, sSvg);
+        if (lines.length === 1) {
+          txtEl.textContent = lines[0];
+        } else {
+          lines.forEach((ln, li) => {
+            const tsp = el("tspan", { x: c.x + 36, dy: li === 0 ? "-4" : "12" }, txtEl);
+            tsp.textContent = ln;
+          });
+        }
+        txtEl.classList.add("ss-vis");
+      }, delay));
+    });
+  });
+  ssTimers.push(setTimeout(() => {
+    const row = t => yLevels.reduce((bi, l, i) => Math.abs(l - +t.getAttribute("y")) < Math.abs(yLevels[bi] - +t.getAttribute("y")) ? i : bi, 0);
+    const names = [...sSvg.querySelectorAll(".ss-tree-lbl")].sort((a, b) => (row(b) - row(a)) || (+a.getAttribute("x") - +b.getAttribute("x")));
+    names.forEach((t, i) => ssTimers.push(setTimeout(() => { t.style.fill = "#C88582"; }, i * 70)));
+  }, 2100));
+  ssTimers.push(setTimeout(() => startBreathe(sSvg, "rose", SLIDE_MS[3] - ANIM_DELAY - 5900 - 1000), 5900));
+}
+
+// --- SLIDE 5: BRAN + CONAN stacked, the top name slides up opening a gap, MAQI is written in the gap ---
+function twoLine(t, x, a, b) {
+  const t1 = el("tspan", { x, dy: "-6" }, t); t1.textContent = a;
+  const t2 = el("tspan", { x, dy: "18", style: "font-size:13px; fill:#798F53" }, t); t2.textContent = b;
+}
+function animSlideSyntax() {
+  const sSvg = document.getElementById("ss-svg-syntax");
+  sSvg.innerHTML = "";
+  sSvg.setAttribute("viewBox", "-90 -360 240 415");
+  const stemX = 25, colInk = "#ffffdc", colRose = "#C88582", OFF = -95;
+  animLine(stemX, 30, stemX - 12, 46, 3, colInk, sSvg, 300);
+  animLine(stemX, 30, stemX + 12, 46, 3, colInk, sSvg, 300);
+  animLine(stemX, 30, stemX, -258, 3, colInk, sSvg, 1700);
+  const gBottom = el("g", {}, sSvg), gTop = el("g", { style: "transition: transform 1.3s cubic-bezier(0.22, 1, 0.36, 1)" }, sSvg), gMiddle = el("g", {}, sSvg);
+  function drawL(grp, gType, nStrokes, y, color) {
+    for (let k = 0; k < nStrokes; k++) {
+      const yy = y - k * 5.5;
+      if (gType === 1) animLine(stemX, yy, stemX + 18, yy, 2.5, color, grp, 250);
+      else if (gType === 2) animLine(stemX, yy, stemX - 18, yy, 2.5, color, grp, 250);
+      else if (gType === 3) animLine(stemX - 14, yy + 4, stemX + 14, yy - 4, 2.5, color, grp, 250);
+      else animLine(stemX - 11, yy, stemX + 11, yy, 2.5, color, grp, 250);
+    }
+  }
+  const bran = [{ g: 1, n: 1, y: 8 }, { g: 3, n: 5, y: -14 }, { g: 4, n: 1, y: -48 }, { g: 1, n: 5, y: -64 }];
+  bran.forEach((l, i) => ssTimers.push(setTimeout(() => drawL(gBottom, l.g, l.n, l.y, colInk), 300 + i * 250)));
+  const lblBran = el("text", { x: stemX + 68, y: -38, class: "lbl", style: "fill:#ffffdc; font-size:20px" }, gBottom);
+  twoLine(lblBran, stemX + 68, "בראן", "(BRAN)");
+  ssTimers.push(setTimeout(() => lblBran.classList.add("s"), 900));
+  const conan = [{ g: 2, n: 4, y: -104 }, { g: 4, n: 2, y: -142 }, { g: 1, n: 5, y: -176 }, { g: 4, n: 1, y: -210 }, { g: 1, n: 5, y: -226 }];
+  conan.forEach((l, i) => ssTimers.push(setTimeout(() => drawL(gTop, l.g, l.n, l.y, colInk), 800 + i * 250)));
+  const lblConan = el("text", { x: stemX + 68, y: -170, class: "lbl", style: "fill:#ffffdc; font-size:20px" }, gTop);
+  twoLine(lblConan, stemX + 68, "קונאן", "(CONAN)");
+  ssTimers.push(setTimeout(() => lblConan.classList.add("s"), 2000));
+  // the gap opens: the top name rises and the stem extends with it
+  ssTimers.push(setTimeout(() => {
+    gTop.style.transform = "translateY(" + OFF + "px)";
+    const ext = el("line", { x1: stemX, y1: -258, x2: stemX, y2: -353, stroke: colInk, "stroke-width": 3 }, sSvg);
+    ext.style.strokeDasharray = 95; ext.style.strokeDashoffset = 95;
+    requestAnimationFrame(() => requestAnimationFrame(() => { ext.style.transition = "stroke-dashoffset 1300ms cubic-bezier(0.22, 1, 0.36, 1)"; ext.style.strokeDashoffset = 0; }));
+  }, 3200));
+  // MAQI is written into the gap
+  ssTimers.push(setTimeout(() => {
+    [{ g: 3, n: 1, y: -100 }, { g: 4, n: 1, y: -114 }, { g: 2, n: 5, y: -128 }, { g: 4, n: 5, y: -162 }]
+      .forEach((l, i) => ssTimers.push(setTimeout(() => drawL(gMiddle, l.g, l.n, l.y, colRose), i * 180)));
+    const lblMaqi = el("text", { x: stemX + 74, y: -142, class: "lbl s", style: "fill:#C88582; font-size:19px" }, gMiddle);
+    const t1 = el("tspan", { x: stemX + 74, dy: "-6" }, lblMaqi); t1.textContent = "הבן של";
+    const t2 = el("tspan", { x: stemX + 74, dy: "18", style: "font-size:13px; fill:#798F53" }, lblMaqi); t2.textContent = "(MAQI)";
+    ssTimers.push(setTimeout(() => startBreathe(sSvg, "rose", 0, true), 1000));
+  }, 4700));
+}
+
+// =====================================================
+// 4. SPEECH RECOGNITION & CONTROLS
+// =====================================================
+// A name was captured: close the input, show the result; it reopens when the name has grown.
+function commitName(res) {
+  clearTimeout(lockTimer);
+  clearFlowTimers();
+  wakeFromScreensaver();
+  setDotsVisible(false);
+  txt.value = res.heName;
+  showStatusName(res.heName, false);
+  draw(res.heName);
+  clearTimeout(lockWatch);
+  lockWatch = setTimeout(() => { if (!listening) setDotsVisible(true); }, 30000);
+}
+
+function triggerFromInput() {
+  wakeFromScreensaver();
+  const res = resolveSpokenPhrase(txt.value);
+  if (!res) {
+    st.textContent = "";
+    svg.innerHTML = "";
+    state = null;
+    startInitialCountdown();
+    return;
+  }
+  showStatusName(res.heName, false);
+  draw(res.heName);
+}
+
+document.getElementById("go").onclick = triggerFromInput;
+document.getElementById("clr").onclick = () => {
+  txt.value = "";
+  st.textContent = "";
+  wakeFromScreensaver();
+  svg.innerHTML = "";
+  state = null;
+  startInitialCountdown();
+};
+document.getElementById("ss-btn").onclick = e => {
+  e.stopPropagation();
+  if (screensaverActive) {
+    wakeFromScreensaver();
+    startInitialCountdown();
+  } else {
+    startScreensaver();
+  }
+};
+txt.addEventListener("keydown", e => { if (e.key === "Enter") triggerFromInput(); });
+
+const tog = document.getElementById("tog");
+tog.onclick = e => {
+  e.stopPropagation();
+  const h = document.getElementById("bar").classList.toggle("hide");
+  tog.textContent = h ? "⌃" : "⌄";
+};
+
+const mic = document.getElementById("mic");
+const SR = window.SpeechRecognition || window.webkitSpeechRecognition;
+
+let active = false;
+let rec = null;
+let ignoreUntil = 0;
+const FS_CMD = /מסך\s*מלא|full\s*screen/i, FS_EXIT = /יציא|צא|סגור|exit/i;
+let pendingFs = false;
+const SS_CMD = /שומר\s*ה?\s*מסך|screen\s*saver/i;
+
+if (!SR) {
+  st.textContent = "הדפדפן אינו תומך בזיהוי קול (נסו ב-Chrome)";
+  mic.style.display = "none";
+} else {
+  rec = new SR();
+  rec.lang = "he-IL";
+  rec.continuous = true;
+  rec.interimResults = true;
+  rec.maxAlternatives = 3;
+
+  rec.onstart = () => { recRunning = true; };
+  window.__setRecGate = open => {
+    if (!active || !open) return;
+    if (recRunning) { try { rec.abort(); } catch (_) {} }
+    else { try { rec.start(); } catch (_) {} }
+  };
+
+  rec.onresult = e => {
+    if (!listening || Date.now() < ignoreUntil) return;
+    let interimTranscript = "";
+    let finalAlternatives = [];
+
+    for (let i = e.resultIndex; i < e.results.length; i++) {
+      const r = e.results[i];
+      if (r.isFinal) {
+        for (let a = 0; a < r.length; a++) {
+          if (r[a].transcript) finalAlternatives.push(r[a].transcript);
+        }
+      } else {
+        interimTranscript += r[0].transcript;
+      }
+    }
+
+    // פקודה קולית "שומר מסך": מפעילה את הלופ המלא, ואז ההאזנה מתאפסת כדי שהאמירה עצמה לא תעצור אותו
+    if (SS_CMD.test(cleanInputText(interimTranscript + " " + finalAlternatives.join(" ")))) {
+      clearTimeout(lockTimer); clearTimeout(lockWatch); clearFlowTimers();
+      ignoreUntil = Date.now() + 1500;
+      st.textContent = "";
+      lockedLoop = true; lockLap = 0;
+      setDotsVisible(false);            // בסיבוב הזה אין "אמרו את שמכם" והקלט סגור
+      if (screensaverActive) { currentSlideIndex = 0; showNextSlide(); }
+      else startScreensaver();
+      window.__setRecGate(true);
+      return;
+    }
+
+    // פקודה קולית "מסך מלא" ("יציאה ממסך מלא" לחזרה). לא נוגעת בלופ ולא בשם שעל המסך
+    const heardTxt = cleanInputText(interimTranscript + " " + finalAlternatives.join(" "));
+    if (FS_CMD.test(heardTxt)) {
+      clearTimeout(lockTimer);
+      ignoreUntil = Date.now() + 1500;
+      if (FS_EXIT.test(heardTxt)) { if (document.fullscreenElement) document.exitFullscreen(); }
+      else if (!document.fullscreenElement) {
+        document.documentElement.requestFullscreen().catch(() => { pendingFs = true; });   // אם הדפדפן חוסם, ננסה שוב בנגיעה הבאה
+      }
+      window.__setRecGate(true);
+      return;
+    }
+
+    if (interimTranscript) {
+      const interimMatch = resolveSpokenPhrase(interimTranscript);
+      if (interimMatch && interimMatch.heName.length >= 2) {
+        wakeFromScreensaver();
+        armIdle(12000);
+        beginExit();
+        showStatusName(interimMatch.heName, true);
+        clearTimeout(lockTimer);
+        if (interimMatch.heName.split(" ").length >= 3) commitName(interimMatch);
+        else lockTimer = setTimeout(() => commitName(interimMatch), 1100);
+      }
+    }
+
+    if (finalAlternatives.length > 0) {
+      const best = pickBestAlternative(finalAlternatives);
+      if (best && best.heName && best.heName.length >= 2) {
+        commitName(best);
+      } else {
+        armIdle(IDLE_TO_SCREENSAVER_MS);
+      }
+    }
+  };
+
+  rec.onerror = e => {
+    if (e.error === "not-allowed" || e.error === "service-not-allowed") {
+      active = false;
+      mic.classList.remove("on");
+      mic.textContent = "● האזנה";
+    }
+  };
+
+  rec.onend = () => {
+    recRunning = false;
+    if (active && listening) {
+      try {
+        rec.start();
+      } catch (_) {
+        setTimeout(() => {
+          if (active) {
+            try { rec.start(); } catch (_) {}
+          }
+        }, 140);
+      }
+    }
+  };
+
+  function enableListening() {
+    if (active) return;
+    active = true;
+    mic.classList.add("on");
+    mic.textContent = "■ מאזין…";
+    try {
+      rec.start();
+    } catch (_) {}
+  }
+
+  function stopListening() {
+    active = false;
+    mic.classList.remove("on");
+    mic.textContent = "● האזנה";
+    try { rec.stop(); } catch (_) {}
+  }
+
+  mic.onclick = e => {
+    e.stopPropagation();
+    if (active) stopListening();
+    else enableListening();
+  };
+
+  document.getElementById("frame").addEventListener("click", e => {
+    if (e.target.closest("#bar") || e.target.closest("#tog") || editMode) return;
+    if (!active) enableListening();
+  });
+
+  window.addEventListener("load", () => {
+    startInitialCountdown();
+    enableListening();
+  });
+}
+// =====================================================
+// 5. EDIT MODE: drag / resize pieces, then copy the settings
+// =====================================================
+const EDIT_TARGETS = {
+  "s1-text": ".slide1-text-box", "s1-stone": ".stone-wrap",
+  "s2-text": "#ss-slide-1 .ss-header", "s2-anim": "#ss-slide-1 .ss-stage",
+  "s3-text": "#ss-slide-2 .ss-header", "s3-anim": "#ss-slide-2 .ss-stage",
+  "s4-text": "#ss-slide-3 .ss-header", "s4-anim": "#ss-slide-3 .ss-stage",
+  "s5-text": "#ss-slide-4 .ss-header", "s5-anim": "#ss-slide-4 .ss-stage"
+};
+const LAYOUT = {"s2-anim":{"x":-3.79,"y":-9.1,"s":1.14},"s2-text":{"x":8.1,"y":-7.85,"s":1},"s3-anim":{"x":0.52,"y":-6.54,"s":1},"s4-anim":{"x":0,"y":-4.2,"s":1}}; // final settings (from edit mode)
+let layoutState = Object.assign({}, LAYOUT);
+try { Object.assign(layoutState, JSON.parse(localStorage.getItem("oghamLayout3") || "{}")); } catch (_) {}
+const frameEl = document.getElementById("frame");
+let selKey = null;
+function applyOne(k) {
+  const el = document.querySelector(EDIT_TARGETS[k]), v = layoutState[k];
+  if (!el || !v) return;
+  el.style.translate = (v.x * frameEl.clientWidth / 100) + "px " + (v.y * frameEl.clientHeight / 100) + "px";
+  el.style.scale = v.s || 1;
+}
+function applyAll() { Object.keys(layoutState).forEach(applyOne); }
+function saveLayout() { try { localStorage.setItem("oghamLayout3", JSON.stringify(layoutState)); } catch (_) {} }
+function getV(k) { return layoutState[k] || (layoutState[k] = { x: 0, y: 0, s: 1 }); }
+function select(k) {
+  document.querySelectorAll(".editable.sel").forEach(e => e.classList.remove("sel"));
+  selKey = k;
+  if (k) document.querySelector(EDIT_TARGETS[k]).classList.add("sel");
+}
+Object.keys(EDIT_TARGETS).forEach(k => {
+  const el = document.querySelector(EDIT_TARGETS[k]);
+  if (!el) return;
+  el.classList.add("editable");
+  el.dataset.ek = k;
+  el.addEventListener("pointerdown", e => {
+    if (!editMode) return;
+    e.preventDefault(); e.stopPropagation();
+    select(k);
+    const v = getV(k), sx = e.clientX, sy = e.clientY, ox = v.x, oy = v.y;
+    el.setPointerCapture(e.pointerId);
+    const mv = ev => {
+      v.x = ox + (ev.clientX - sx) / frameEl.clientWidth * 100;
+      v.y = oy + (ev.clientY - sy) / frameEl.clientHeight * 100;
+      applyOne(k);
+    };
+    const up = () => { el.removeEventListener("pointermove", mv); el.removeEventListener("pointerup", up); saveLayout(); };
+    el.addEventListener("pointermove", mv);
+    el.addEventListener("pointerup", up);
+  });
+});
+frameEl.addEventListener("wheel", e => {
+  if (!editMode || !selKey) return;
+  e.preventDefault();
+  const v = getV(selKey);
+  v.s = Math.max(0.2, Math.min(3, (v.s || 1) * (e.deltaY < 0 ? 1.04 : 0.96)));
+  applyOne(selKey); saveLayout();
+}, { passive: false });
+window.addEventListener("keydown", e => {
+  if (!editMode || !selKey || e.target === txt) return;
+  const step = e.shiftKey ? 1 : 0.2, v = getV(selKey);
+  if (e.key === "ArrowLeft") v.x -= step; else if (e.key === "ArrowRight") v.x += step;
+  else if (e.key === "ArrowUp") v.y -= step; else if (e.key === "ArrowDown") v.y += step;
+  else return;
+  e.preventDefault(); applyOne(selKey); saveLayout();
+});
+window.addEventListener("resize", applyAll);
+function goSlide(delta) {
+  currentSlideIndex = (currentSlideIndex - 1 + delta + slides.length * 2) % slides.length;
+  showNextSlide();
+}
+document.getElementById("edit-btn").onclick = e => {
+  e.stopPropagation();
+  editMode = !editMode;
+  document.body.classList.toggle("editing", editMode);
+  document.getElementById("edit-btn").textContent = editMode ? "סיום עריכה" : "עריכה";
+  if (editMode) {
+    document.getElementById("bar").classList.remove("hide");
+    clearFlowTimers(); clearTimeout(slideInterval);
+    if (!screensaverActive) startScreensaver();
+  } else {
+    select(null);
+    clearTimeout(slideInterval);
+    slideInterval = setTimeout(showNextSlide, 1500);
+  }
+};
+document.getElementById("prev-btn").onclick = e => { e.stopPropagation(); goSlide(-1); };
+document.getElementById("next-btn").onclick = e => { e.stopPropagation(); goSlide(1); };
+document.getElementById("copy-btn").onclick = e => {
+  e.stopPropagation();
+  const out = {};
+  Object.keys(layoutState).forEach(k => { const v = layoutState[k]; out[k] = { x: +v.x.toFixed(2), y: +v.y.toFixed(2), s: +(v.s || 1).toFixed(3) }; });
+  const text = JSON.stringify(out);
+  if (navigator.clipboard) navigator.clipboard.writeText(text).catch(() => prompt("העתיקי:", text));
+  else prompt("העתיקי:", text);
+};
+document.getElementById("reset-btn").onclick = e => {
+  e.stopPropagation();
+  Object.keys(layoutState).forEach(k => { const el = document.querySelector(EDIT_TARGETS[k]); if (el) { el.style.translate = ""; el.style.scale = ""; } });
+  layoutState = Object.assign({}, LAYOUT); saveLayout(); applyAll();
+};
+// fullscreen: button, or the F key (works even when the buttons are hidden)
+function toggleFullscreen() {
+  if (document.fullscreenElement) document.exitFullscreen();
+  else document.documentElement.requestFullscreen().catch(() => {});
+}
+document.getElementById("fs-btn").onclick = e => { e.stopPropagation(); toggleFullscreen(); };
+window.addEventListener("keydown", e => {
+  if (e.target === txt || e.ctrlKey || e.metaKey || e.altKey) return;
+  if (e.key === "f" || e.key === "F" || e.key === "א") toggleFullscreen();
+});
+document.addEventListener("fullscreenchange", () => {
+  document.getElementById("fs-btn").textContent = document.fullscreenElement ? "יציאה ממסך מלא" : "מסך מלא";
+  applyAll();
+});
+["pointerdown", "keydown"].forEach(ev => document.addEventListener(ev, () => {
+  if (pendingFs) { pendingFs = false; document.documentElement.requestFullscreen().catch(() => {}); }
+}, true));
+applyAll();
+// ROTATION: R key or the button cycles -90 -> 0 -> +90 -> 180. The choice is remembered.
+const ROTS = ["rot-m90", "", "rot-p90", "rot-180"];
+let rotIdx = 0;
+try { const sv = localStorage.getItem("oghamRot"); if (sv !== null && ROTS.includes(sv)) rotIdx = ROTS.indexOf(sv); } catch (_) {}
+function applyRot() {
+  ROTS.forEach(c => c && document.body.classList.remove(c));
+  if (ROTS[rotIdx]) document.body.classList.add(ROTS[rotIdx]);
+  try { localStorage.setItem("oghamRot", ROTS[rotIdx]); } catch (_) {}
+  setTimeout(applyAll, 50);
+}
+document.getElementById("rot-btn").onclick = e => { e.stopPropagation(); rotIdx = (rotIdx + 1) % ROTS.length; applyRot(); };
+window.addEventListener("keydown", e => {
+  if (e.target === txt || e.ctrlKey || e.metaKey || e.altKey) return;
+  if (e.key === "r" || e.key === "R" || e.key === "ר") { rotIdx = (rotIdx + 1) % ROTS.length; applyRot(); }
+});
+applyRot();
+</script>
+</body>
+</html>
