@@ -4,9 +4,6 @@
 <meta charset="utf-8">
 <title>Ogham - שפת העצים</title>
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<link rel="preconnect" href="https://fonts.googleapis.com">
-<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link href="https://fonts.googleapis.com/css2?family=Frank+Ruhl+Libre:wght@300;400;500&family=Heebo:wght@300;400;500&display=swap" rel="stylesheet">
 <style>
 @font-face {
   font-family: "Hadassah";
@@ -483,13 +480,36 @@ body.rot-m90 #stage, body.rot-p90 #stage { inset: auto; top: 50%; left: 50%; wid
 body.rot-m90 #stage { transform: translate(-50%, -50%) rotate(-90deg); }
 body.rot-p90 #stage { transform: translate(-50%, -50%) rotate(90deg); }
 body.rot-180 #stage { transform: rotate(180deg); }
+/* shift the top group (dots + "say your name") and everything below it down; change this one value to fine-tune */
+#frame { --top-shift: 4cqh; }
+#dots { top: calc(22px + var(--top-shift)); }
+#hint { top: calc(48px + var(--top-shift)); }
+#status { top: calc(74px + var(--top-shift)); }
+#screensaver { top: calc(86px + var(--top-shift)); }
+#interactive-svg, svg#interactive-svg { top: calc(112px + var(--top-shift)); height: calc(95% - 112px - var(--top-shift)); }
+/* the "I'm listening" mark: the same bouncing three marks as before, drawn as short Ogham-like strokes instead of dots */
+#dots { height: 14px; align-items: center; }
+#dots svg { display: block; overflow: visible; shape-rendering: crispEdges; }
+#dots rect { fill: #798F53; transform-box: fill-box; animation: bn2 1.9s ease-in-out infinite; }
+#dots rect:nth-child(1) { animation-delay: 0.4s; }
+#dots rect:nth-child(2) { animation-delay: 0.3s; }
+#dots rect:nth-child(3) { animation-delay: 0.2s; }
+#dots rect:nth-child(4) { animation-delay: 0.1s; }
+#dots rect:nth-child(5) { animation-delay: 0s; }
+@keyframes bn2 { 0%, 28.4%, 100% { transform: translateY(0); fill: #798F53; } 14.2% { transform: translateY(-5px); fill: #ffffdc; } }
 </style>
 </head>
 <body>
 <div id="stage">
   <div id="frame">
     <!-- Top UI: 1. Bouncing Dots -> 2. Prompt -> 3. Recognized Name -->
-    <div id="dots"><i></i><i></i><i></i></div>
+    <div id="dots"><svg viewBox="0 0 31 14" width="31" height="14" aria-hidden="true">
+      <rect x="0"  y="3" width="3" height="8"/>
+      <rect x="7"  y="2" width="3" height="10"/>
+      <rect x="14" y="1" width="3" height="12"/>
+      <rect x="21" y="2" width="3" height="10"/>
+      <rect x="28" y="3" width="3" height="8"/>
+    </svg></div>
     <div id="hint">אמרו את שמכם בקול</div>
     <div id="status"></div>
 
@@ -615,7 +635,7 @@ const slides = document.querySelectorAll(".ss-slide");
 let timers = [], ssTimers = [], state = null, exiting = false, pending = null, editMode = false;
 
 // "listening" = the input is open. The bouncing dots and the "say your name" line show only while it is open.
-let listening = true, lockTimer = null, lockWatch = null, recRunning = false, lockedLoop = false, lockLap = 0;
+let listening = true, lockTimer = null, lockWatch = null, recRunning = false, recFails = 0, lastStartAt = 0, lockedLoop = false, lockLap = 0;
 const hintEl = document.getElementById("hint");
 function setDotsVisible(vis) {
   if (vis && lockedLoop) return;   // during the locked round nothing may reopen the input
@@ -1368,7 +1388,7 @@ if (!SR) {
   rec.interimResults = true;
   rec.maxAlternatives = 3;
 
-  rec.onstart = () => { recRunning = true; };
+  rec.onstart = () => { recRunning = true; lastStartAt = Date.now(); };
   window.__setRecGate = open => {
     if (!active || !open) return;
     if (recRunning) { try { rec.abort(); } catch (_) {} }
@@ -1376,6 +1396,7 @@ if (!SR) {
   };
 
   rec.onresult = e => {
+    recFails = 0;
     if (!listening || Date.now() < ignoreUntil) return;
     let interimTranscript = "";
     let finalAlternatives = [];
@@ -1441,6 +1462,8 @@ if (!SR) {
   };
 
   rec.onerror = e => {
+    if (e.error === "network" || e.error === "audio-capture") recFails++;
+    else if (e.error === "no-speech") recFails = 0;
     if (e.error === "not-allowed" || e.error === "service-not-allowed") {
       active = false;
       mic.classList.remove("on");
@@ -1451,17 +1474,17 @@ if (!SR) {
   rec.onend = () => {
     recRunning = false;
     if (active && listening) {
-      try {
-        rec.start();
-      } catch (_) {
-        setTimeout(() => {
-          if (active) {
-            try { rec.start(); } catch (_) {}
-          }
-        }, 140);
-      }
+      // restart; after repeated network/mic errors wait longer each time (0.4s, 0.8s ... up to 8s)
+      const d = recFails ? Math.min(8000, 400 * Math.pow(2, recFails - 1)) : 120;
+      setTimeout(() => {
+        if (active && listening && !recRunning) { try { rec.start(); } catch (_) {} }
+      }, d);
     }
   };
+  // watchdog: if the input should be open but nothing is listening, start it again
+  setInterval(() => {
+    if (active && listening && !recRunning && Date.now() - lastStartAt > 4000) { try { rec.start(); } catch (_) {} }
+  }, 5000);
 
   function enableListening() {
     if (active) return;
