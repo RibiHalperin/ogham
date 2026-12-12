@@ -1031,11 +1031,12 @@ function wakeFromScreensaver() {
 // colour wave on the thing the slide is about: rose -> cream (top to bottom) -> rose (bottom to top).
 // It only runs whole cycles that fit in the time left on the slide, so nothing is cut off midway.
 // once = true: only the first phase (turns cream and stays).
-function startBreathe(sSvg, mode, budgetMs, once, together) {
+function startBreathe(sSvg, mode, budgetMs, once, together, linesOnly) {
   const roseRGB = "rgb(200, 133, 130)", ROSE = "#C88582", INK = "#ffffdc", els = [];
   sSvg.querySelectorAll("line,text,circle").forEach(e => {
     const isL = e.tagName === "line", cs = getComputedStyle(e), c = isL ? cs.stroke : cs.fill;
     if (c !== roseRGB) return;
+    if (linesOnly && !isL) return;   // only the Ogham strokes, not the Hebrew/Latin labels
     const bb = e.getBBox(); els.push({ e, prop: isL ? "stroke" : "fill", x: bb.x + bb.width / 2, y: bb.y + bb.height / 2 });
   });
   if (!els.length) return;
@@ -1286,7 +1287,7 @@ function animSlideSyntax() {
     const lblMaqi = el("text", { x: stemX + 74, y: -142, class: "lbl s", style: "fill:#C88582; font-size:19px" }, gMiddle);
     const t1 = el("tspan", { x: stemX + 74, dy: "-6" }, lblMaqi); t1.textContent = "הבן של";
     const t2 = el("tspan", { x: stemX + 74, dy: "18", style: "font-size:13px; fill:#798F53" }, lblMaqi); t2.textContent = "(MAQI)";
-    ssTimers.push(setTimeout(() => startBreathe(sSvg, "rose", 0, true), 1000));
+    ssTimers.push(setTimeout(() => startBreathe(sSvg, "rose", SLIDE_MS[4] - ANIM_DELAY - 4700 - 1000, false, false, true), 1000));
   }, 4700));
 }
 
