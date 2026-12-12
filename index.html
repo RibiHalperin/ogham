@@ -699,7 +699,7 @@ function resolveSpokenPhrase(rawText) {
   let words = cleaned.split(/\s+/).filter(Boolean);
   const filtered = words.filter(w => !FILLER_WORDS.has(w.toLowerCase()));
   if (filtered.length > 0) words = filtered;
-  words = words.slice(0, 3);
+  words = words.slice(0, 5);
   if (!words.length) return null;
   if (words.length === 2) {
     const [w1, w2] = words;
@@ -1425,7 +1425,7 @@ if (!SR) {
         beginExit();
         showStatusName(interimMatch.heName, true);
         clearTimeout(lockTimer);
-        if (interimMatch.heName.split(" ").length >= 3) commitName(interimMatch);
+        if (interimMatch.heName.split(" ").length >= 5) commitName(interimMatch);
         else lockTimer = setTimeout(() => commitName(interimMatch), 1100);
       }
     }
