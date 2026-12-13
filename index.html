@@ -686,7 +686,7 @@ window.__refreshPrompts = function () {
     const center = listening && empty && !speaking && !editMode;
     const top = listening && screensaverActive;
     if (!listening) { inputReady = false; promptSince = 0; }
-    else if (center || top) { if (!promptSince) promptSince = Date.now(); if (Date.now() - promptSince >= 500) inputReady = true; }
+    else if (center || top) { if (!promptSince) promptSince = Date.now(); if (Date.now() - promptSince >= 300) inputReady = true; }
     else if (!inputReady) promptSince = 0;
     document.getElementById("center-prompt").classList.toggle("show", center);
     dotsEl.classList.toggle("hidden", !top);
@@ -1447,7 +1447,9 @@ if (!SR) {
   rec.onresult = e => {
     recFails = 0;
     if (window.__refreshPrompts) window.__refreshPrompts();
-    if (!listening || !inputReady || Date.now() < ignoreUntil) return;
+    resLen = e.results.length;
+    // anything heard while the input is closed (name on screen, locked loop, first half second) is dropped, so it can't leak into the next name
+    if (!listening || !inputReady || Date.now() < ignoreUntil) { sessionStart = resLen; lastMatch = null; return; }
     // everything heard since the last commit, joined: a name said with small pauses stays ONE name
     resLen = e.results.length;
     if (sessionStart > resLen) sessionStart = 0;
@@ -1580,7 +1582,7 @@ const EDIT_TARGETS = {
   "s4-text": "#ss-slide-3 .ss-header", "s4-anim": "#ss-slide-3 .ss-stage",
   "s5-text": "#ss-slide-4 .ss-header", "s5-anim": "#ss-slide-4 .ss-stage"
 };
-const LAYOUT = {"s1-text":{"x":0,"y":6,"s":1},"s2-anim":{"x":-3.79,"y":-9.1,"s":1.14},"s2-text":{"x":8.1,"y":-7.85,"s":1},"s3-anim":{"x":0.52,"y":-6.54,"s":1},"s4-anim":{"x":0,"y":-4.2,"s":1}}; // final settings (from edit mode)
+const LAYOUT = {"s1-text":{"x":0,"y":6,"s":1},"s3-text":{"x":0,"y":3.5,"s":1},"s4-text":{"x":0,"y":3.5,"s":1},"s2-anim":{"x":-3.79,"y":-9.1,"s":1.14},"s2-text":{"x":8.1,"y":-7.85,"s":1},"s3-anim":{"x":0.52,"y":-6.54,"s":1},"s4-anim":{"x":0,"y":-4.2,"s":1}}; // final settings (from edit mode)
 let layoutState = Object.assign({}, LAYOUT);
 try { Object.assign(layoutState, JSON.parse(localStorage.getItem("oghamLayout3") || "{}")); } catch (_) {}
 const frameEl = document.getElementById("frame");
