@@ -513,7 +513,9 @@ body.rot-180 #stage { transform: rotate(180deg); }
 /* credit */
 #credit { position: absolute; right: 2.4cqw; bottom: 1.6cqh; display: flex; align-items: center; flex-direction: row-reverse; gap: 2.4cqw; z-index: 8; pointer-events: none; opacity: .75; }
 #credit-text { font-family: var(--font-sans); font-size: 1.55cqw; line-height: 1.45; color: #ffffdc; text-align: right; white-space: nowrap; }
-#credit-text div + div { font-size: 1.2cqw; }
+#credit-name { font-family: var(--font-serif); }
+#credit-text { text-shadow: 0 0 3px rgba(15,46,35,.95), 0 0 6px rgba(15,46,35,.8); }
+#credit-text div + div { font-size: 1.2cqw; color: #798F53; }
 #credit-logo { width: 6cqw; height: 6cqw; display: block; }
 </style>
 </head>
@@ -1579,7 +1581,7 @@ const EDIT_TARGETS = {
   "s4-text": "#ss-slide-3 .ss-header", "s4-anim": "#ss-slide-3 .ss-stage",
   "s5-text": "#ss-slide-4 .ss-header", "s5-anim": "#ss-slide-4 .ss-stage"
 };
-const LAYOUT = {"s2-anim":{"x":-3.79,"y":-9.1,"s":1.14},"s2-text":{"x":8.1,"y":-7.85,"s":1},"s3-anim":{"x":0.52,"y":-6.54,"s":1},"s4-anim":{"x":0,"y":-4.2,"s":1}}; // final settings (from edit mode)
+const LAYOUT = {"s1-text":{"x":0,"y":6,"s":1},"s2-anim":{"x":-3.79,"y":-9.1,"s":1.14},"s2-text":{"x":8.1,"y":-7.85,"s":1},"s3-anim":{"x":0.52,"y":-6.54,"s":1},"s4-anim":{"x":0,"y":-4.2,"s":1}}; // final settings (from edit mode)
 let layoutState = Object.assign({}, LAYOUT);
 try { Object.assign(layoutState, JSON.parse(localStorage.getItem("oghamLayout3") || "{}")); } catch (_) {}
 const frameEl = document.getElementById("frame");
