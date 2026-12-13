@@ -516,6 +516,8 @@ body.rot-180 #stage { transform: rotate(180deg); }
 #credit-text { text-shadow: 0 0 3px rgba(15,46,35,.95), 0 0 6px rgba(15,46,35,.8); }
 #credit-text div + div { font-size: 1.2cqw; color: #798F53; }
 #credit-logo { width: 6cqw; height: 6cqw; display: block; }
+/* hidden mouse pointer: always in fullscreen, and in a window after 2s without movement (not while editing) */
+body.no-cursor, body.no-cursor * { cursor: none !important; }
 </style>
 </head>
 <body>
@@ -1706,6 +1708,19 @@ window.addEventListener("keydown", e => {
   if (e.key === "r" || e.key === "R" || e.key === "ר") { rotIdx = (rotIdx + 1) % ROTS.length; applyRot(); }
 });
 applyRot();
+
+// hide the mouse pointer: in fullscreen at once, otherwise 2s after the last movement
+(function () {
+  let t = null;
+  function apply() { document.body.classList.toggle("no-cursor", !editMode && (!!document.fullscreenElement || t === "idle")); }
+  let idle = null;
+  function bump() { t = null; apply(); clearTimeout(idle); idle = setTimeout(() => { t = "idle"; apply(); }, 2000); }
+  window.addEventListener("mousemove", bump, { passive: true });
+  window.addEventListener("pointerdown", bump, { passive: true });
+  document.addEventListener("fullscreenchange", () => { bump(); apply(); });
+  setInterval(apply, 500);
+  bump();
+})();
 </script>
 </body>
 </html>
