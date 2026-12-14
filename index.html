@@ -1,6 +1,40 @@
 <!DOCTYPE html>
 <html lang="he" dir="rtl">
 <head>
+<script>
+/* REMOTE (phone): open index.html?remote on the phone -> a small control page instead of the installation */
+var OGHAM_RELAY = "https://ntfy.sh", OGHAM_CMD_TOPIC = "ogham-cmd-414e993f168ab9059816", OGHAM_STATE_TOPIC = "ogham-state-08858bd4d750f748d53a";
+window.__REMOTE = /[?&]remote\b/.test(location.search);
+if (window.__REMOTE) document.addEventListener("DOMContentLoaded", function () {
+  document.title = "שלט";
+  document.body.removeAttribute("class"); document.body.innerHTML = "";
+  var css = document.createElement("style");
+  css.textContent = "html,body{margin:0;background:#0F2E23}body{min-height:100vh;color:#ffffdc;font-family:Arial,sans-serif;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:18px;padding:24px;box-sizing:border-box;direction:rtl}"
+    + "h1{font-size:22px;margin:0 0 6px;font-weight:600}button{width:100%;max-width:420px;border:0;border-radius:18px;padding:26px 12px;font-size:24px;color:#0F2E23;background:#798F53}"
+    + "button.b{background:#C88582}button:active{transform:scale(.98)}#s{font-size:18px;opacity:.9;text-align:center;min-height:26px}#d{width:14px;height:14px;border-radius:50%;background:#888;display:inline-block;margin-inline-start:8px}";
+  document.head.appendChild(css);
+  var meta = document.createElement("meta"); meta.name = "viewport"; meta.content = "width=device-width,initial-scale=1"; document.head.appendChild(meta);
+  document.body.innerHTML = '<h1>שלט - Ogham</h1><div id="s"><span id="d"></span><span id="t">מתחבר...</span></div>'
+    + '<button id="a">▶ הפעל מצב הגשה</button><button id="z" class="b">■ סיום - חזרה לשומר מסך</button><div id="m" style="font-size:16px;min-height:22px"></div>';
+  var $ = function (i) { return document.getElementById(i); }, last = 0, st = "";
+  function send(msg) {
+    $("m").textContent = "שולח...";
+    fetch(OGHAM_RELAY + "/" + OGHAM_CMD_TOPIC, { method: "POST", body: msg })
+      .then(function (r) { $("m").textContent = r.ok ? "נשלח ✓" : "שגיאה " + r.status; })
+      .catch(function () { $("m").textContent = "לא נשלח - בדקי אינטרנט"; });
+  }
+  $("a").onclick = function () { send("arm"); };
+  $("z").onclick = function () { send("sleep"); };
+  function paint() {
+    var age = last ? (Date.now() / 1000 - last) : 1e9, on = age < 90;
+    $("d").style.background = !on ? "#C88582" : (st === "armed" ? "#ffffdc" : "#798F53");
+    $("t").textContent = !on ? "המחשב לא מחובר (או שעוד לא דיווח)" : (st === "armed" ? "המחשב: מצב הגשה פעיל" : "המחשב: שומר מסך");
+  }
+  var es = new EventSource(OGHAM_RELAY + "/" + OGHAM_STATE_TOPIC + "/sse?since=3m");
+  es.onmessage = function (ev) { try { var m = JSON.parse(ev.data); st = m.message; last = Math.min(m.time, Date.now() / 1000); paint(); } catch (_) {} };
+  setInterval(paint, 5000); paint();
+});
+</script>
 <meta charset="utf-8">
 <title>Ogham - שפת העצים</title>
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
@@ -621,6 +655,7 @@ body.fs-on #tog { display: none !important; }
       <input id="txt" placeholder="הקלידו שם לבדיקה..." autocomplete="off">
       <button id="mic">● האזנה</button>
       <button id="go">צמיחה</button>
+      <button id="arm-btn" title="מצב הגשה">מצב הגשה</button>
       <button id="ss-btn" title="בדיקת שומר מסך">שומר מסך</button>
       <button id="clr">ניקוי</button>
       <button id="rot-btn">סיבוב מסך</button>
@@ -636,6 +671,7 @@ body.fs-on #tog { display: none !important; }
 </div>
 
 <script>
+if (window.__REMOTE) throw new Error("remote mode - installation script skipped");
 const NS = "http://www.w3.org/2000/svg";
 
 const G = {
@@ -673,9 +709,12 @@ let timers = [], ssTimers = [], state = null, exiting = false, pending = null, e
 let listening = true, lockTimer = null, lockWatch = null, recRunning = false, recFails = 0, lastStartAt = 0, lockedLoop = false, lockLap = 0;
 const hintEl = document.getElementById("hint");
 let speakingUntil = 0, promptSince = 0, inputReady = false;
+let armed = false;                         // false = "sleep": screensaver loop only, the microphone ignores everything except the arm phrase
+const AUTO_SLEEP_MS = 120000;              // armed mode falls back to sleep after 2 minutes without a name
+let autoSleepTimer = null, cmdStart = 0;
 let sessionStart = 0, resLen = 0, lastMatch = null;   // one spoken name = everything the recogniser heard since the last commit   // set while a spoken name is being recognised, so the centred prompt steps aside at once
 function setDotsVisible(vis) {
-  if (vis && lockedLoop) return;   // during the locked round nothing may reopen the input
+  if (vis && (lockedLoop || !armed)) return;   // locked round or sleep mode: nothing may reopen the input
   const was = listening;
   listening = vis;
   if (window.__refreshPrompts) window.__refreshPrompts();
@@ -686,9 +725,10 @@ window.__refreshPrompts = function () {
   try {
     const empty = !screensaverActive && !state && !exiting && pending === null;
     const speaking = Date.now() < speakingUntil;
-    const center = listening && empty && !speaking && !editMode;
-    const top = listening && screensaverActive;
-    if (!listening) { inputReady = false; promptSince = 0; }
+    const L = listening && armed;
+    const center = L && empty && !speaking && !editMode;
+    const top = L && screensaverActive;
+    if (!L) { inputReady = false; promptSince = 0; }
     else if (center || top) { if (!promptSince) promptSince = Date.now(); if (Date.now() - promptSince >= 300) inputReady = true; }
     else if (!inputReady) promptSince = 0;
     document.getElementById("center-prompt").classList.toggle("show", center);
@@ -1026,7 +1066,7 @@ function startInitialCountdown() {
   setDotsVisible(true);
   foldTimer = setTimeout(() => {
     startScreensaver();
-  }, IDLE_TO_SCREENSAVER_MS);
+  }, armed ? IDLE_TO_SCREENSAVER_MS : 1200);
 }
 
 function stoneCycle() {
@@ -1367,6 +1407,7 @@ function animSlideSyntax() {
 // =====================================================
 // A name was captured: close the input, show the result; it reopens when the name has grown.
 function commitName(res) {
+  touchActivity();
   speakingUntil = 0; lastMatch = null; sessionStart = resLen;
   clearTimeout(lockTimer);
   clearFlowTimers();
@@ -1423,6 +1464,58 @@ tog.onclick = e => {
 const mic = document.getElementById("mic");
 const SR = window.SpeechRecognition || window.webkitSpeechRecognition;
 
+function touchActivity() {
+  clearTimeout(autoSleepTimer);
+  if (armed) autoSleepTimer = setTimeout(() => setArmed(false), AUTO_SLEEP_MS);
+}
+function setArmed(on) {
+  if (armed === on) return;
+  armed = on;
+  clearTimeout(autoSleepTimer);
+  clearTimeout(lockTimer); clearTimeout(lockWatch); clearFlowTimers();
+  speakingUntil = 0; lastMatch = null; ignoreUntil = Date.now() + 800;
+  if (on) {
+    lockedLoop = false;
+    wakeFromScreensaver();            // input opens, the big prompt appears
+    startInitialCountdown();
+    touchActivity();
+  } else {
+    lockedLoop = false;
+    timers.forEach(clearTimeout); timers = [];
+    svg.innerHTML = ""; state = null; exiting = false; pending = null; st.textContent = "";
+    listening = false;
+    if (!screensaverActive) startScreensaver();
+    if (window.__refreshPrompts) window.__refreshPrompts();
+  }
+  if (window.__setRecGate) window.__setRecGate(true);   // fresh recogniser, nothing stale carried over
+  if (window.__pubState) window.__pubState();
+}
+const armBtn = document.getElementById("arm-btn");
+if (armBtn) armBtn.onclick = e => { e.stopPropagation(); setArmed(!armed); };
+const ARM_CMD = /מצב\s*ה?גש/, DISARM_CMD = /(סיום|סוף|סיימנו|סגור|סגרו)\s*(את\s*)?(ה|מצב\s*ה)?גש/;
+
+// remote control through a public relay (ntfy): the phone page publishes "arm"/"sleep", this page listens; it also reports its state back
+(function () {
+  if (typeof OGHAM_RELAY === "undefined" || !window.EventSource) return;
+  let lastId = "";
+  function connect() {
+    let es;
+    try { es = new EventSource(OGHAM_RELAY + "/" + OGHAM_CMD_TOPIC + "/sse"); } catch (_) { return; }
+    es.onmessage = ev => {
+      try {
+        const m = JSON.parse(ev.data);
+        if (m.id && m.id === lastId) return; lastId = m.id || "";
+        const t = (m.message || "").trim();
+        if (t === "arm") setArmed(true); else if (t === "sleep") setArmed(false);
+      } catch (_) {}
+    };
+  }
+  window.__pubState = () => { try { fetch(OGHAM_RELAY + "/" + OGHAM_STATE_TOPIC, { method: "POST", body: armed ? "armed" : "sleep" }).catch(() => {}); } catch (_) {} };
+  connect();
+  setInterval(window.__pubState, 30000);
+  setTimeout(window.__pubState, 1500);
+})();
+
 let active = false;
 let rec = null;
 let ignoreUntil = 0;
@@ -1440,7 +1533,7 @@ if (!SR) {
   rec.interimResults = true;
   rec.maxAlternatives = 3;
 
-  rec.onstart = () => { sessionStart = 0; resLen = 0; recRunning = true; lastStartAt = Date.now(); };
+  rec.onstart = () => { sessionStart = 0; resLen = 0; cmdStart = 0; recRunning = true; lastStartAt = Date.now(); };
   window.__setRecGate = open => {
     if (!active || !open) return;
     if (recRunning) { try { rec.abort(); } catch (_) {} }
@@ -1451,6 +1544,24 @@ if (!SR) {
     recFails = 0;
     if (window.__refreshPrompts) window.__refreshPrompts();
     resLen = e.results.length;
+    // the two mode phrases work in every state; they are looked for in what was heard since the last handled phrase
+    {
+      if (cmdStart > resLen) cmdStart = 0;
+      let heardAll = "";
+      for (let i = cmdStart; i < resLen; i++) for (let a = 0; a < e.results[i].length; a++) heardAll += " " + e.results[i][a].transcript;
+      const hc = cleanInputText(heardAll);
+      if (!armed && (ARM_CMD.test(heardAll) || ARM_CMD.test(hc))) { cmdStart = resLen; sessionStart = resLen; setArmed(true); return; }
+      if (armed && (DISARM_CMD.test(heardAll) || DISARM_CMD.test(hc))) { cmdStart = resLen; sessionStart = resLen; setArmed(false); return; }
+      if (!armed) {
+        // sleep mode: only "full screen" is understood besides the arm phrase
+        if (FS_CMD.test(heardAll) || FS_CMD.test(hc)) {
+          cmdStart = resLen; sessionStart = resLen;
+          if (FS_EXIT.test(hc)) { if (document.fullscreenElement) document.exitFullscreen(); }
+          else if (!document.fullscreenElement) document.documentElement.requestFullscreen().catch(() => { pendingFs = true; });
+        }
+        sessionStart = resLen; lastMatch = null; return;
+      }
+    }
     // anything heard while the input is closed (name on screen, locked loop, first half second) is dropped, so it can't leak into the next name
     if (!listening || !inputReady || Date.now() < ignoreUntil) { sessionStart = resLen; lastMatch = null; return; }
     // everything heard since the last commit, joined: a name said with small pauses stays ONE name
