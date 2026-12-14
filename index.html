@@ -4,7 +4,7 @@
 <script>
 /* REMOTE (phone): open index.html?remote on the phone -> a small control page instead of the installation */
 var OGHAM_RELAY = "https://ntfy.sh", OGHAM_CMD_TOPIC = "ogham-cmd-414e993f168ab9059816", OGHAM_STATE_TOPIC = "ogham-state-08858bd4d750f748d53a";
-window.__REMOTE = /[?&]remote\b/.test(location.search);
+window.__REMOTE = /(^|[?&#\/])remote\b/i.test(location.search + location.hash);
 if (window.__REMOTE) document.addEventListener("DOMContentLoaded", function () {
   document.title = "שלט";
   document.body.removeAttribute("class"); document.body.innerHTML = "";
@@ -1640,17 +1640,17 @@ if (!SR) {
 
   rec.onend = () => {
     recRunning = false;
-    if (active && listening) {
+    if (active && (listening || !armed)) {
       // restart; after repeated network/mic errors wait longer each time (0.4s, 0.8s ... up to 8s)
       const d = recFails ? Math.min(8000, 400 * Math.pow(2, recFails - 1)) : 120;
       setTimeout(() => {
-        if (active && listening && !recRunning) { try { rec.start(); } catch (_) {} }
+        if (active && (listening || !armed) && !recRunning) { try { rec.start(); } catch (_) {} }
       }, d);
     }
   };
   // watchdog: if the input should be open but nothing is listening, start it again
   setInterval(() => {
-    if (active && listening && !recRunning && Date.now() - lastStartAt > 4000) { try { rec.start(); } catch (_) {} }
+    if (active && (listening || !armed) && !recRunning && Date.now() - lastStartAt > 4000) { try { rec.start(); } catch (_) {} }
   }, 5000);
 
   function enableListening() {
